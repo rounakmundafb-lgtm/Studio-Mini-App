@@ -1183,6 +1183,102 @@
       .cal-cell { min-height: 40px; padding: 4px; }
       .cal-cell .cal-badge { font-size: 9px; padding: 0 4px; }
     }
+
+    /* ===== FEAT-005 module styles (Albums, Delivery, Payments, Packages, Team, Messages) ===== */
+    .stack-md { display: flex; flex-direction: column; gap: 14px; }
+    .group-section {
+      background: var(--bg-soft);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .group-section[data-collapsed='true'] .group-body { display: none; }
+    .group-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; cursor: pointer; user-select: none; margin-bottom: 8px;
+    }
+    .group-head h3 { margin: 0; font-size: 14px; letter-spacing: .3px; text-transform: uppercase; color: var(--muted); }
+    .group-body { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+    .mini-kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+    .mini-kpi {
+      background: var(--bg-soft); border: 1px solid var(--card-border);
+      border-radius: 12px; padding: 10px 12px;
+    }
+    .mini-kpi .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+    .mini-kpi .kpi-value { font-size: 18px; font-weight: 800; color: var(--text); margin-top: 4px; }
+    .tab-strip { display: flex; gap: 2px; border-bottom: 1px solid var(--card-border); margin: 8px 0 14px; }
+    .tab-strip button {
+      background: transparent; border: 0; color: var(--muted); padding: 8px 14px;
+      border-bottom: 2px solid transparent; cursor: pointer; font-size: 13px; font-weight: 600;
+    }
+    .tab-strip button[aria-pressed='true'] { color: var(--accent); border-bottom-color: var(--accent); }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .data-table th, .data-table td {
+      padding: 8px 10px; border-bottom: 1px solid var(--card-border); text-align: left; vertical-align: middle;
+    }
+    .data-table th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
+    .album-card, .delivery-card, .package-card, .team-card, .template-card {
+      background: var(--card); border: 1px solid var(--card-border); border-radius: 14px;
+      padding: 12px; display: flex; flex-direction: column; gap: 8px; transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+    }
+    .album-card:hover, .delivery-card:hover, .package-card:hover, .team-card:hover, .template-card:hover {
+      transform: translateY(-2px); box-shadow: var(--glow); border-color: var(--accent-soft); cursor: pointer;
+    }
+    .badge-bestseller {
+      display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
+      background: rgba(255,180,80,0.15); color: var(--warning, #ffb450);
+      border: 1px solid rgba(255,180,80,0.3); border-radius: 999px; font-size: 11px; font-weight: 700;
+    }
+    .toggle-active {
+      display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+    }
+    .toggle-active input { accent-color: var(--accent); }
+    .role-chip {
+      display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
+      background: var(--accent-soft); color: var(--accent); border-radius: 999px;
+      font-size: 11px; font-weight: 600;
+    }
+    .timeline-stage {
+      display: flex; flex-direction: column; gap: 8px; padding: 12px;
+      border-left: 3px solid var(--accent-soft); margin-left: 12px;
+    }
+    .timeline-stage h4 { margin: 0 0 6px; font-size: 13px; color: var(--text); }
+    .compose-preview {
+      background: var(--bg-soft); border: 1px dashed var(--card-border);
+      border-radius: 10px; padding: 10px 12px; font-size: 13px;
+      white-space: pre-wrap; line-height: 1.5; color: var(--text);
+    }
+    .msg-thread {
+      border: 1px solid var(--card-border); border-radius: 10px;
+      padding: 10px; background: var(--bg-soft);
+    }
+    .msg-row {
+      padding: 6px 8px; border-bottom: 1px dashed var(--card-border);
+      font-size: 12px; color: var(--muted);
+    }
+    .msg-row:last-child { border-bottom: 0; }
+    .msg-row strong { color: var(--text); }
+
+    /* ===== Print styles for receipts and printable docs ===== */
+    @media print {
+      body * { visibility: hidden !important; }
+      #print-area, #print-area * { visibility: visible !important; }
+      #print-area {
+        position: absolute; left: 0; top: 0; right: 0;
+        background: #fff; color: #111; padding: 24px;
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+      #print-area h1 { margin: 0 0 8px; font-size: 22px; color: #111; }
+      #print-area h2 { margin: 18px 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: .6px; color: #444; }
+      #print-area table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+      #print-area td, #print-area th { padding: 6px 8px; border-bottom: 1px solid #e5e5e5; font-size: 13px; text-align: left; }
+      #print-area td:first-child { color: #555; width: 35%; }
+      #print-area .receipt-foot { margin-top: 32px; display: flex; justify-content: space-between; align-items: flex-end; font-size: 12px; color: #444; }
+      #print-area .receipt-foot .sig { border-top: 1px solid #999; padding-top: 6px; min-width: 200px; text-align: center; }
+      #print-area .studio-row { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #111; padding-bottom: 10px; }
+      #app-shell, #toast-stack, #modal-root, #fab, #bottom-nav, #sidebar, #topbar, #more-sheet, #lens-assistant { display: none !important; }
+      @page { margin: 16mm; }
+    }
   </style>
 </head>
 <body>
@@ -1392,12 +1488,169 @@
           <div id="editing-board" aria-live="polite"></div>
         </div>
       </section><!-- @endregion:view-editing -->
-      <!-- @region:view-albums --><section data-view="albums" hidden></section><!-- @endregion:view-albums -->
-      <!-- @region:view-delivery --><section data-view="delivery" hidden></section><!-- @endregion:view-delivery -->
-      <!-- @region:view-payments --><section data-view="payments" hidden></section><!-- @endregion:view-payments -->
-      <!-- @region:view-packages --><section data-view="packages" hidden></section><!-- @endregion:view-packages -->
-      <!-- @region:view-team --><section data-view="team" hidden></section><!-- @endregion:view-team -->
-      <!-- @region:view-messages --><section data-view="messages" hidden></section><!-- @endregion:view-messages -->
+      <!-- @region:view-albums --><section data-view="albums" hidden>
+        <div class="module-shell" id="albums-shell">
+          <div class="module-header">
+            <div class="module-title">
+              <h1>Album Production</h1>
+              <span class="module-count" id="albums-count">0</span>
+            </div>
+            <div class="module-toolbar">
+              <input type="search" id="albums-search" placeholder="Search client, vendor, ID..." aria-label="Search albums" autocomplete="off">
+              <div class="view-toggle" role="group" aria-label="Album view tabs">
+                <button type="button" data-al-view="cards" aria-pressed="true">Cards</button>
+                <button type="button" data-al-view="timeline" aria-pressed="false">Timeline</button>
+              </div>
+              <button class="btn btn-primary" type="button" id="albums-add-btn">+ Add Album</button>
+            </div>
+          </div>
+          <div class="chip-row" id="albums-status-chips" role="tablist" aria-label="Filter by design status">
+            <button class="filter-chip" type="button" data-al-status="All" aria-pressed="true">All</button>
+            <button class="filter-chip" type="button" data-al-status="Photo Selection Pending" aria-pressed="false">Selection Pending</button>
+            <button class="filter-chip" type="button" data-al-status="Photos Selected" aria-pressed="false">Photos Selected</button>
+            <button class="filter-chip" type="button" data-al-status="Designing" aria-pressed="false">Designing</button>
+            <button class="filter-chip" type="button" data-al-status="Client Review" aria-pressed="false">Client Review</button>
+            <button class="filter-chip" type="button" data-al-status="Changes Requested" aria-pressed="false">Changes Requested</button>
+            <button class="filter-chip" type="button" data-al-status="Approved" aria-pressed="false">Approved</button>
+            <button class="filter-chip" type="button" data-al-status="Sent to Print" aria-pressed="false">Sent to Print</button>
+            <button class="filter-chip" type="button" data-al-status="Printed" aria-pressed="false">Printed</button>
+            <button class="filter-chip" type="button" data-al-status="Delivered" aria-pressed="false">Delivered</button>
+          </div>
+          <div id="albums-board" aria-live="polite"></div>
+        </div>
+      </section><!-- @endregion:view-albums -->
+      <!-- @region:view-delivery --><section data-view="delivery" hidden>
+        <div class="module-shell" id="delivery-shell">
+          <div class="module-header">
+            <div class="module-title">
+              <h1>Final Delivery Board</h1>
+              <span class="module-count" id="delivery-count">0</span>
+            </div>
+            <div class="module-toolbar">
+              <input type="search" id="delivery-search" placeholder="Search client, link, ID..." aria-label="Search deliveries" autocomplete="off">
+              <button class="btn btn-primary" type="button" id="delivery-add-btn">+ Add Delivery</button>
+            </div>
+          </div>
+          <div class="chip-row" id="delivery-type-chips" role="tablist" aria-label="Filter by delivery type">
+            <button class="filter-chip" type="button" data-dl-type="All" aria-pressed="true">All Types</button>
+            <button class="filter-chip" type="button" data-dl-type="Online Gallery" aria-pressed="false">Online Gallery</button>
+            <button class="filter-chip" type="button" data-dl-type="Google Drive Link" aria-pressed="false">Google Drive Link</button>
+            <button class="filter-chip" type="button" data-dl-type="Pen Drive" aria-pressed="false">Pen Drive</button>
+            <button class="filter-chip" type="button" data-dl-type="Album" aria-pressed="false">Album</button>
+            <button class="filter-chip" type="button" data-dl-type="Printed Photos" aria-pressed="false">Printed Photos</button>
+            <button class="filter-chip" type="button" data-dl-type="Video Link" aria-pressed="false">Video Link</button>
+          </div>
+          <div class="chip-row" id="delivery-status-chips" role="tablist" aria-label="Filter by delivery status">
+            <button class="filter-chip" type="button" data-dl-status="All" aria-pressed="true">All Statuses</button>
+            <button class="filter-chip" type="button" data-dl-status="Pending" aria-pressed="false">Pending</button>
+            <button class="filter-chip" type="button" data-dl-status="Ready" aria-pressed="false">Ready</button>
+            <button class="filter-chip" type="button" data-dl-status="Sent" aria-pressed="false">Sent</button>
+            <button class="filter-chip" type="button" data-dl-status="Viewed" aria-pressed="false">Viewed</button>
+            <button class="filter-chip" type="button" data-dl-status="Delivered" aria-pressed="false">Delivered</button>
+            <button class="filter-chip" type="button" data-dl-status="Issue" aria-pressed="false">Issue</button>
+          </div>
+          <div id="delivery-board" aria-live="polite"></div>
+        </div>
+      </section><!-- @endregion:view-delivery -->
+      <!-- @region:view-payments --><section data-view="payments" hidden>
+        <div class="module-shell" id="payments-shell">
+          <div class="module-header">
+            <div class="module-title">
+              <h1>Payments &amp; Expenses</h1>
+              <span class="module-count" id="payments-count">0</span>
+            </div>
+            <div class="module-toolbar">
+              <button class="btn btn-primary" type="button" id="payments-add-btn">+ Add Payment</button>
+              <button class="btn" type="button" id="expenses-add-btn">+ Add Expense</button>
+            </div>
+          </div>
+          <div class="mini-kpi-row" id="payments-kpis" aria-live="polite"></div>
+          <div class="tab-strip" role="tablist" aria-label="Payments tabs">
+            <button type="button" data-py-tab="payments" aria-pressed="true">Payments</button>
+            <button type="button" data-py-tab="expenses" aria-pressed="false">Expenses</button>
+            <button type="button" data-py-tab="unpaid" aria-pressed="false">Top Unpaid Clients</button>
+            <button type="button" data-py-tab="revenue" aria-pressed="false">Revenue by Package</button>
+          </div>
+          <div class="chip-row" id="payments-filter-chips" role="tablist" aria-label="Payments quick filters">
+            <button class="filter-chip" type="button" data-py-mode="All" aria-pressed="true">All Modes</button>
+            <button class="filter-chip" type="button" data-py-mode="Cash" aria-pressed="false">Cash</button>
+            <button class="filter-chip" type="button" data-py-mode="UPI" aria-pressed="false">UPI</button>
+            <button class="filter-chip" type="button" data-py-mode="Card" aria-pressed="false">Card</button>
+            <button class="filter-chip" type="button" data-py-mode="Bank Transfer" aria-pressed="false">Bank Transfer</button>
+          </div>
+          <div id="payments-panel" aria-live="polite"></div>
+        </div>
+      </section><!-- @endregion:view-payments -->
+      <!-- @region:view-packages --><section data-view="packages" hidden>
+        <div class="module-shell" id="packages-shell">
+          <div class="module-header">
+            <div class="module-title">
+              <h1>Studio Packages</h1>
+              <span class="module-count" id="packages-count">0</span>
+            </div>
+            <div class="module-toolbar">
+              <input type="search" id="packages-search" placeholder="Search package, category..." aria-label="Search packages" autocomplete="off">
+              <button class="btn btn-primary" type="button" id="packages-add-btn">+ Add Package</button>
+            </div>
+          </div>
+          <div class="chip-row" id="packages-cat-chips" role="tablist" aria-label="Filter by category">
+            <button class="filter-chip" type="button" data-pk-cat="All" aria-pressed="true">All</button>
+            <button class="filter-chip" type="button" data-pk-cat="Wedding" aria-pressed="false">Wedding</button>
+            <button class="filter-chip" type="button" data-pk-cat="Birthday" aria-pressed="false">Birthday</button>
+            <button class="filter-chip" type="button" data-pk-cat="Pre-wedding" aria-pressed="false">Pre-wedding</button>
+            <button class="filter-chip" type="button" data-pk-cat="Corporate" aria-pressed="false">Corporate</button>
+            <button class="filter-chip" type="button" data-pk-cat="Product" aria-pressed="false">Product</button>
+            <button class="filter-chip" type="button" data-pk-cat="Add-on" aria-pressed="false">Add-on</button>
+            <button class="filter-chip" type="button" data-pk-cat="Other" aria-pressed="false">Other</button>
+          </div>
+          <div id="packages-board" aria-live="polite"></div>
+        </div>
+      </section><!-- @endregion:view-packages -->
+      <!-- @region:view-team --><section data-view="team" hidden>
+        <div class="module-shell" id="team-shell">
+          <div class="module-header">
+            <div class="module-title">
+              <h1>Creative Crew Board</h1>
+              <span class="module-count" id="team-count">0</span>
+            </div>
+            <div class="module-toolbar">
+              <input type="search" id="team-search" placeholder="Search name, role, phone..." aria-label="Search team" autocomplete="off">
+              <button class="btn btn-primary" type="button" id="team-add-btn">+ Add Member</button>
+            </div>
+          </div>
+          <div class="chip-row" id="team-role-chips" role="tablist" aria-label="Filter by role">
+            <button class="filter-chip" type="button" data-tm-role="All" aria-pressed="true">All Roles</button>
+            <button class="filter-chip" type="button" data-tm-role="Photographer" aria-pressed="false">Photographer</button>
+            <button class="filter-chip" type="button" data-tm-role="Videographer" aria-pressed="false">Videographer</button>
+            <button class="filter-chip" type="button" data-tm-role="Drone Operator" aria-pressed="false">Drone Operator</button>
+            <button class="filter-chip" type="button" data-tm-role="Editor" aria-pressed="false">Editor</button>
+            <button class="filter-chip" type="button" data-tm-role="Album Designer" aria-pressed="false">Album Designer</button>
+            <button class="filter-chip" type="button" data-tm-role="Assistant" aria-pressed="false">Assistant</button>
+            <button class="filter-chip" type="button" data-tm-role="Album Printer" aria-pressed="false">Album Printer</button>
+            <button class="filter-chip" type="button" data-tm-role="Freelancer" aria-pressed="false">Freelancer</button>
+          </div>
+          <div id="team-board" aria-live="polite"></div>
+        </div>
+      </section><!-- @endregion:view-team -->
+      <!-- @region:view-messages --><section data-view="messages" hidden>
+        <div class="module-shell" id="messages-shell">
+          <div class="module-header">
+            <div class="module-title">
+              <h1>Message Centre</h1>
+              <span class="module-count" id="messages-count">0</span>
+            </div>
+            <div class="module-toolbar">
+              <input type="search" id="messages-search" placeholder="Search template, client, body..." aria-label="Search messages" autocomplete="off">
+              <button class="btn btn-primary" type="button" id="messages-compose-btn">+ Compose</button>
+            </div>
+          </div>
+          <div class="chip-row" id="messages-filter-chips" role="tablist" aria-label="Message tabs">
+            <button class="filter-chip" type="button" data-msg-tab="templates" aria-pressed="true">Templates</button>
+            <button class="filter-chip" type="button" data-msg-tab="timeline" aria-pressed="false">Timeline</button>
+          </div>
+          <div id="messages-panel" aria-live="polite"></div>
+        </div>
+      </section><!-- @endregion:view-messages -->
       <!-- @region:view-insights --><section data-view="insights" hidden></section><!-- @endregion:view-insights -->
       <!-- @region:view-settings --><section data-view="settings"></section><!-- @endregion:view-settings -->
       <!-- @region:view-proof --><section data-view="proof" hidden></section><!-- @endregion:view-proof -->
@@ -5853,6 +6106,520 @@
       openEditingForm(detail.id ? findEditing(detail.id) : null, detail);
     });
     // @endregion:js-editing
+
+    // @region:js-albums
+    var ALBUM_DESIGN_STATUSES = ['Photo Selection Pending','Photos Selected','Designing','Client Review','Changes Requested','Approved','Sent to Print','Printed','Delivered'];
+    var ALBUM_TYPES = ['Photo Album','Magazine Style','Hardbound','Layflat','Frame Set','Wedding Coffee Table'];
+    var ALBUM_SIZES = ['8\u00D78','10\u00D710','12\u00D712','12\u00D718','Custom'];
+    var ALBUM_PRINT_STATUSES = ['Pending','In Print','Printed','Damaged-Reprint'];
+    var ALBUM_DESIGN_COLOR = {
+      'Photo Selection Pending': '#9aa3c7',
+      'Photos Selected': '#6ea8ff',
+      'Designing': '#ffb450',
+      'Client Review': '#3ec0ff',
+      'Changes Requested': '#ff5a6c',
+      'Approved': '#b388ff',
+      'Sent to Print': '#ff9af0',
+      'Printed': '#50c88c',
+      'Delivered': '#33d66f'
+    };
+    var ALBUM_VIEW_DEFAULT = (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 820px)').matches) ? 'timeline' : 'cards';
+    var Albums = {};
+    Albums.state = { search: '', status: 'All', view: ALBUM_VIEW_DEFAULT };
+
+    function defaultAlbum() {
+      return {
+        id: Utils.uid('AL'),
+        clientId: '',
+        clientName: '',
+        bookingId: '',
+        albumType: 'Photo Album',
+        size: '12\u00D712',
+        sizeCustom: '',
+        pages: 0,
+        selectedPhotos: 0,
+        designStatus: 'Photo Selection Pending',
+        printStatus: 'Pending',
+        vendor: '',
+        cost: 0,
+        deliveryDate: '',
+        notes: ''
+      };
+    }
+
+    function normalizeAlbum(a) {
+      if (!a) return null;
+      var copy = Object.assign({}, a);
+      if (!copy.albumType || ALBUM_TYPES.indexOf(copy.albumType) === -1) copy.albumType = 'Photo Album';
+      if (!copy.size) copy.size = '12\u00D712';
+      if (!copy.designStatus || ALBUM_DESIGN_STATUSES.indexOf(copy.designStatus) === -1) copy.designStatus = 'Photo Selection Pending';
+      if (!copy.printStatus || ALBUM_PRINT_STATUSES.indexOf(copy.printStatus) === -1) copy.printStatus = 'Pending';
+      copy.pages = Number(copy.pages || 0) || 0;
+      copy.selectedPhotos = Number(copy.selectedPhotos || 0) || 0;
+      copy.cost = Number(copy.cost || 0) || 0;
+      return copy;
+    }
+
+    function findAlbum(id) {
+      return (Store.get('studioos_albums') || []).filter(function (a) { return a.id === id; })[0] || null;
+    }
+
+    function albumProgressPct(a) {
+      a = normalizeAlbum(a) || a;
+      if (!a) return 0;
+      var idx = ALBUM_DESIGN_STATUSES.indexOf(a.designStatus);
+      if (idx === -1) return 0;
+      return Math.round((idx / (ALBUM_DESIGN_STATUSES.length - 1)) * 100);
+    }
+
+    function albumProgressLabel(a) {
+      var sp = Number(a.selectedPhotos) || 0;
+      var pg = Number(a.pages) || 0;
+      if (pg > 0) return pg + 'pg';
+      if (sp > 0) return sp + ' pics';
+      return a.designStatus || '\u2014';
+    }
+
+    function albumDeliveryChip(a) {
+      var diff = dayDiff(a.deliveryDate);
+      if (diff === null) return { label: 'No date', cls: '' };
+      if (diff < 0) return { label: Math.abs(diff) + 'd overdue', cls: 'urgent' };
+      if (diff === 0) return { label: 'Due today', cls: 'urgent' };
+      if (diff === 1) return { label: 'Due tomorrow', cls: 'urgent' };
+      if (diff <= 7) return { label: 'in ' + diff + 'd', cls: 'soon' };
+      return { label: 'in ' + diff + 'd', cls: '' };
+    }
+
+    function albumPaymentDue(a) {
+      var b = findBooking(a.bookingId);
+      if (!b) return false;
+      return bookingBalance(b) > 0;
+    }
+
+    function albumNextDesign(s) {
+      var idx = ALBUM_DESIGN_STATUSES.indexOf(s);
+      if (idx === -1) return ALBUM_DESIGN_STATUSES[0];
+      return ALBUM_DESIGN_STATUSES[idx + 1] || null;
+    }
+
+    function albumChangeDesignStatus(id, status) {
+      if (ALBUM_DESIGN_STATUSES.indexOf(status) === -1) return;
+      var a = findAlbum(id);
+      if (!a || a.designStatus === status) return;
+      var patch = { designStatus: status, updatedAt: new Date().toISOString() };
+      if (status === 'Sent to Print' && a.printStatus === 'Pending') patch.printStatus = 'In Print';
+      if (status === 'Printed') patch.printStatus = 'Printed';
+      Store.patch('studioos_albums', function (list) {
+        return (list || []).map(function (x) { return x.id === id ? Object.assign({}, x, patch) : x; });
+      });
+      logActivity('status', 'album', id, 'Design \u2192 ' + status);
+      try { SoundEngine.beep('success'); } catch (e) {}
+      toast({ kind: 'success', title: 'Album \u2192 ' + status });
+    }
+
+    function albumMarkNext(id) {
+      var a = findAlbum(id);
+      if (!a) return;
+      var nxt = albumNextDesign(a.designStatus);
+      if (!nxt) {
+        toast({ kind: 'info', title: 'Already at final stage', body: a.designStatus });
+        return;
+      }
+      albumChangeDesignStatus(id, nxt);
+    }
+
+    function albumMarkDelivered(id) {
+      albumChangeDesignStatus(id, 'Delivered');
+      var a = findAlbum(id);
+      if (a && a.bookingId) {
+        var b = findBooking(a.bookingId);
+        if (b && b.status !== 'Delivered') {
+          Store.patch('studioos_bookings', function (list) {
+            return (list || []).map(function (x) { return x.id === a.bookingId ? Object.assign({}, x, { status: 'Delivered', updatedAt: new Date().toISOString() }) : x; });
+          });
+          logActivity('status', 'booking', a.bookingId, 'Delivered (from album ' + id + ')');
+        }
+      }
+    }
+
+    function albumWhatsappUpdate(a) {
+      var settings = Store.get('studioos_settings') || {};
+      var studio = (settings.studio && settings.studio.name) || 'Studio';
+      var c = findClient(a.clientId);
+      var name = (c && c.name) || a.clientName || 'there';
+      var pct = albumProgressPct(a);
+      return 'Hi ' + name + ', a quick update on your ' + (a.albumType || 'album') +
+        ' (' + (a.size || '') + ', ' + (a.pages || 0) + ' pages): currently ' + a.designStatus +
+        ' (' + pct + '% done).' +
+        (a.deliveryDate ? ' Expected delivery: ' + Utils.formatDate(a.deliveryDate) + '.' : '') +
+        ' \u2014 ' + studio;
+    }
+
+    function albumPrintSpec(a) {
+      var settings = Store.get('studioos_settings') || {};
+      var studio = settings.studio || {};
+      var c = findClient(a.clientId);
+      var b = findBooking(a.bookingId);
+      var rows = [
+        ['Album ID', a.id],
+        ['Client', (c && c.name) || a.clientName || '\u2014'],
+        ['Booking', a.bookingId || '\u2014'],
+        ['Type', a.albumType || '\u2014'],
+        ['Size', (a.size === 'Custom' ? a.sizeCustom : a.size) || '\u2014'],
+        ['Pages', String(a.pages || 0)],
+        ['Selected Photos', String(a.selectedPhotos || 0)],
+        ['Design Status', a.designStatus || '\u2014'],
+        ['Print Status', a.printStatus || '\u2014'],
+        ['Vendor / Printer', a.vendor || '\u2014'],
+        ['Cost', fmtMoney(a.cost || 0)],
+        ['Delivery Date', a.deliveryDate ? Utils.formatDate(a.deliveryDate) : '\u2014'],
+        ['Event', (b && (b.eventType || '')) || '\u2014']
+      ];
+      var bodyHTML =
+        '<div class="studio-row"><div><h1>' + Utils.escapeHTML(studio.name || 'Studio') + '</h1>' +
+          (studio.phone ? '<div>' + Utils.escapeHTML(studio.phone) + '</div>' : '') +
+        '</div><div style="text-align:right"><strong>Album Spec Sheet</strong><div>' + Utils.escapeHTML(Utils.todayISO()) + '</div></div></div>' +
+        '<h2>Album Details</h2><table><tbody>' +
+          rows.map(function (r) { return '<tr><td>' + Utils.escapeHTML(r[0]) + '</td><td>' + Utils.escapeHTML(String(r[1])) + '</td></tr>'; }).join('') +
+        '</tbody></table>' +
+        (a.notes ? '<h2>Notes</h2><p>' + Utils.escapeHTML(a.notes) + '</p>' : '') +
+        '<div class="receipt-foot"><div>Hand to vendor: ' + Utils.escapeHTML(a.vendor || '\u2014') + '</div>' +
+          '<div class="sig">Authorised Signatory</div></div>';
+      var existing = document.getElementById('print-area');
+      if (existing) existing.remove();
+      var area = document.createElement('div');
+      area.id = 'print-area';
+      area.innerHTML = bodyHTML;
+      document.body.appendChild(area);
+      try { window.print(); } catch (e) { toast({ kind: 'error', title: 'Print failed' }); }
+      setTimeout(function () { var n = document.getElementById('print-area'); if (n) n.remove(); }, 1500);
+    }
+
+    function openAlbumForm(existing, prefill) {
+      var isEdit = !!existing;
+      var a = existing ? Object.assign(defaultAlbum(), normalizeAlbum(existing)) : Object.assign(defaultAlbum(), prefill || {});
+      var bookings = (Store.get('studioos_bookings') || []).filter(function (b) { return b.status !== 'Cancelled'; });
+      var clients = Store.get('studioos_clients') || [];
+
+      var bookingOpts = '<option value="">(none)</option>' + bookings.map(function (b) {
+        return '<option value="' + Utils.escapeHTML(b.id) + '"' + (a.bookingId === b.id ? ' selected' : '') + '>' +
+          Utils.escapeHTML(b.id + ' \u00b7 ' + (b.clientName || '') + ' \u00b7 ' + (b.eventType || '')) + '</option>';
+      }).join('');
+      var clientOpts = '<option value="">\u2014</option>' + clients.map(function (c) {
+        return '<option value="' + Utils.escapeHTML(c.id) + '"' + (a.clientId === c.id ? ' selected' : '') + '>' + Utils.escapeHTML(c.name || c.id) + '</option>';
+      }).join('');
+
+      var content = document.createElement('div');
+      content.innerHTML =
+        '<h3>' + (isEdit ? 'Edit Album' : 'Add Album') + '</h3>' +
+        '<form id="album-form" autocomplete="off" novalidate>' +
+        '<div class="form-grid">' +
+          '<div class="field"><label>Album ID</label><input type="text" value="' + Utils.escapeHTML(a.id) + '" readonly></div>' +
+          '<div class="field"><label>Client *</label><select name="clientId" required>' + clientOpts + '</select></div>' +
+          '<div class="field"><label>Booking</label><select name="bookingId" data-role="booking">' + bookingOpts + '</select></div>' +
+          '<div class="field"><label>Album Type *</label><select name="albumType" required>' +
+            ALBUM_TYPES.map(function (t) { return '<option' + (a.albumType === t ? ' selected' : '') + '>' + Utils.escapeHTML(t) + '</option>'; }).join('') +
+          '</select></div>' +
+          '<div class="field"><label>Size *</label><select name="size" data-role="size" required>' +
+            ALBUM_SIZES.map(function (s) { return '<option' + (a.size === s ? ' selected' : '') + '>' + Utils.escapeHTML(s) + '</option>'; }).join('') +
+          '</select></div>' +
+          '<div class="field" data-show-when="custom"><label>Custom Size</label><input type="text" name="sizeCustom" placeholder="e.g. 14\u00D720" value="' + Utils.escapeHTML(a.sizeCustom || '') + '"></div>' +
+          '<div class="field"><label>Pages</label><input type="number" name="pages" min="0" value="' + Utils.escapeHTML(String(a.pages || 0)) + '"></div>' +
+          '<div class="field"><label>Selected Photos</label><input type="number" name="selectedPhotos" min="0" value="' + Utils.escapeHTML(String(a.selectedPhotos || 0)) + '"></div>' +
+          '<div class="field"><label>Design Status</label><select name="designStatus">' +
+            ALBUM_DESIGN_STATUSES.map(function (s) { return '<option' + (a.designStatus === s ? ' selected' : '') + '>' + Utils.escapeHTML(s) + '</option>'; }).join('') +
+          '</select></div>' +
+          '<div class="field"><label>Print Status</label><select name="printStatus">' +
+            ALBUM_PRINT_STATUSES.map(function (s) { return '<option' + (a.printStatus === s ? ' selected' : '') + '>' + Utils.escapeHTML(s) + '</option>'; }).join('') +
+          '</select></div>' +
+          '<div class="field"><label>Vendor / Printer</label><input type="text" name="vendor" value="' + Utils.escapeHTML(a.vendor || '') + '"></div>' +
+          '<div class="field"><label>Cost \u20B9</label><input type="number" name="cost" min="0" step="100" value="' + Utils.escapeHTML(String(a.cost || 0)) + '"></div>' +
+          '<div class="field"><label>Delivery Date</label><input type="date" name="deliveryDate" value="' + Utils.escapeHTML(a.deliveryDate || '') + '"></div>' +
+          '<div class="field full"><label>Notes</label><textarea name="notes" rows="3">' + Utils.escapeHTML(a.notes || '') + '</textarea></div>' +
+        '</div>' +
+        '<div class="modal-actions">' +
+          (isEdit ? '<button type="button" class="btn btn-danger" data-act="delete">Delete</button>' : '') +
+          '<button type="button" class="btn btn-ghost" data-act="cancel">Cancel</button>' +
+          '<button type="submit" class="btn btn-primary">Save</button>' +
+        '</div>' +
+        '</form>';
+      var ctrl = openFormModal(content);
+      var form = content.querySelector('#album-form');
+
+      function applySizeVisibility() {
+        var v = form.querySelector('[data-role="size"]').value;
+        content.querySelectorAll('[data-show-when="custom"]').forEach(function (el) {
+          el.style.display = (v === 'Custom') ? '' : 'none';
+        });
+      }
+      applySizeVisibility();
+      form.querySelector('[data-role="size"]').addEventListener('change', applySizeVisibility);
+
+      var bkSel = form.querySelector('[data-role="booking"]');
+      var clSel = form.querySelector('select[name="clientId"]');
+      bkSel.addEventListener('change', function () {
+        var b = findBooking(bkSel.value);
+        if (b && b.clientId && clSel) clSel.value = b.clientId;
+      });
+
+      content.querySelector('[data-act="cancel"]').addEventListener('click', ctrl.close);
+      var del = content.querySelector('[data-act="delete"]');
+      if (del) {
+        del.addEventListener('click', function () {
+          Utils.confirmDialog('Delete this album?').then(function (yes) {
+            if (!yes) return;
+            Store.patch('studioos_albums', function (list) { return (list || []).filter(function (x) { return x.id !== a.id; }); });
+            logActivity('delete', 'album', a.id, 'Deleted album ' + a.id);
+            try { SoundEngine.beep('alert'); } catch (e2) {}
+            toast({ kind: 'success', title: 'Album deleted' });
+            ctrl.close();
+          });
+        });
+      }
+
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var fd = new FormData(form);
+        var clientId = String(fd.get('clientId') || '').trim();
+        if (!clientId) { toast({ kind: 'error', title: 'Client required' }); return; }
+        var bookingId = String(fd.get('bookingId') || '');
+        var bk = findBooking(bookingId);
+        var c = findClient(clientId);
+        var saved = Object.assign({}, a, {
+          clientId: clientId,
+          clientName: (c && c.name) || (bk && bk.clientName) || a.clientName || '',
+          bookingId: bookingId || '',
+          albumType: String(fd.get('albumType') || 'Photo Album'),
+          size: String(fd.get('size') || '12\u00D712'),
+          sizeCustom: String(fd.get('sizeCustom') || ''),
+          pages: Number(fd.get('pages') || 0) || 0,
+          selectedPhotos: Number(fd.get('selectedPhotos') || 0) || 0,
+          designStatus: String(fd.get('designStatus') || 'Photo Selection Pending'),
+          printStatus: String(fd.get('printStatus') || 'Pending'),
+          vendor: String(fd.get('vendor') || ''),
+          cost: Number(fd.get('cost') || 0) || 0,
+          deliveryDate: String(fd.get('deliveryDate') || ''),
+          notes: String(fd.get('notes') || ''),
+          updatedAt: new Date().toISOString()
+        });
+        if (!isEdit) saved.createdAt = saved.updatedAt;
+        Store.patch('studioos_albums', function (list) {
+          list = Array.isArray(list) ? list.slice() : [];
+          var idx = -1;
+          for (var i = 0; i < list.length; i++) if (list[i].id === saved.id) { idx = i; break; }
+          if (idx === -1) list.push(saved); else list[idx] = saved;
+          return list;
+        });
+        logActivity(isEdit ? 'update' : 'create', 'album', saved.id, (isEdit ? 'Updated' : 'Created') + ' album ' + saved.id);
+        toast({ kind: 'success', title: 'Saved \u2713', body: 'Album ' + saved.id });
+        try { SoundEngine.beep('save'); } catch (e2) {}
+        ctrl.close();
+      });
+      return ctrl;
+    }
+
+    Albums.filter = function (list) {
+      var q = String(Albums.state.search || '').toLowerCase().trim();
+      var st = Albums.state.status;
+      return (list || []).map(normalizeAlbum).filter(function (a) {
+        if (!a) return false;
+        if (st && st !== 'All' && a.designStatus !== st) return false;
+        if (!q) return true;
+        var c = findClient(a.clientId);
+        var hay = [a.id, a.clientName, c && c.name, a.albumType, a.vendor, a.notes, a.size].join(' ').toLowerCase();
+        return hay.indexOf(q) !== -1;
+      });
+    };
+
+    function buildAlbumCard(a) {
+      var c = findClient(a.clientId);
+      var due = albumDeliveryChip(a);
+      var pct = albumProgressPct(a);
+      var lbl = albumProgressLabel(a);
+      var dueFlag = albumPaymentDue(a);
+      var card = document.createElement('div');
+      card.className = 'album-card';
+      card.dataset.albumId = a.id;
+      card.innerHTML =
+        '<div class="row" style="gap:8px;align-items:center">' +
+          clientAvatarHTML(c) +
+          '<div style="flex:1;min-width:0">' +
+            '<div class="client-name" style="font-size:13px">' + Utils.escapeHTML((c && c.name) || a.clientName || 'Unknown') + '</div>' +
+            '<div class="client-meta">' + Utils.escapeHTML(a.albumType + ' \u00b7 ' + (a.size === 'Custom' ? (a.sizeCustom || 'Custom') : a.size)) + '</div>' +
+          '</div>' +
+          '<span class="countdown-chip ' + Utils.escapeHTML(due.cls) + '" title="Delivery">' + Utils.escapeHTML(due.label) + '</span>' +
+        '</div>' +
+        '<div class="row" style="gap:10px;align-items:center">' +
+          ringSVG(pct, lbl) +
+          '<div style="flex:1;min-width:0">' +
+            '<div class="row" style="gap:6px;flex-wrap:wrap">' +
+              '<span class="stat-pill" style="font-size:11px;background:' + (ALBUM_DESIGN_COLOR[a.designStatus] || 'var(--bg-soft)') + '20;color:' + (ALBUM_DESIGN_COLOR[a.designStatus] || 'var(--muted)') + '">' + Utils.escapeHTML(a.designStatus) + '</span>' +
+              '<span class="stat-pill" style="font-size:11px">Print: ' + Utils.escapeHTML(a.printStatus) + '</span>' +
+              (dueFlag ? '<span class="stat-pill danger" style="font-size:11px">Payment due</span>' : '') +
+            '</div>' +
+            '<div class="client-meta" style="font-size:11px">' + Utils.escapeHTML(a.id + (a.vendor ? ' \u00b7 ' + a.vendor : '') + (a.pages ? ' \u00b7 ' + a.pages + 'pg' : '')) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="quick-btns">' +
+          '<button class="icon-btn" type="button" data-al-act="next" title="Mark next step">Next \u2192</button>' +
+          '<button class="icon-btn wa" type="button" data-al-act="wa" title="Send update via WhatsApp">WA Update</button>' +
+          '<button class="icon-btn" type="button" data-al-act="print" title="Print spec sheet">Print Spec</button>' +
+          '<button class="icon-btn" type="button" data-al-act="deliver" title="Mark delivered">Mark Delivered</button>' +
+        '</div>' +
+        '<select class="icon-btn" data-al-move aria-label="Move to design status" style="font-size:11px">' +
+          ALBUM_DESIGN_STATUSES.map(function (st) { return '<option' + (a.designStatus === st ? ' selected' : '') + '>' + st + '</option>'; }).join('') +
+        '</select>';
+      return card;
+    }
+
+    function renderAlbumCards(host, rows) {
+      var wrap = document.createElement('div');
+      wrap.className = 'client-grid';
+      rows.slice().sort(function (a, b) {
+        var ad = dayDiff(a.deliveryDate);
+        var bd = dayDiff(b.deliveryDate);
+        if (ad === null) ad = 9999;
+        if (bd === null) bd = 9999;
+        return ad - bd;
+      }).forEach(function (a) { wrap.appendChild(buildAlbumCard(a)); });
+      host.appendChild(wrap);
+    }
+
+    function renderAlbumTimeline(host, rows) {
+      var wrap = document.createElement('div');
+      wrap.className = 'stack-md';
+      ALBUM_DESIGN_STATUSES.forEach(function (s) {
+        var bucket = rows.filter(function (a) { return a.designStatus === s; });
+        var stage = document.createElement('div');
+        stage.className = 'timeline-stage';
+        stage.style.borderLeftColor = ALBUM_DESIGN_COLOR[s] || 'var(--accent-soft)';
+        stage.innerHTML = '<h4>' + Utils.escapeHTML(s) + ' <span class="module-count">' + bucket.length + '</span></h4>';
+        var grid = document.createElement('div');
+        grid.style.display = 'grid';
+        grid.style.gridTemplateColumns = 'repeat(auto-fill, minmax(260px, 1fr))';
+        grid.style.gap = '8px';
+        if (!bucket.length) {
+          var em = document.createElement('div');
+          em.className = 'kanban-empty';
+          em.textContent = '\u2014';
+          grid.appendChild(em);
+        } else {
+          bucket.forEach(function (a) { grid.appendChild(buildAlbumCard(a)); });
+        }
+        stage.appendChild(grid);
+        wrap.appendChild(stage);
+      });
+      host.appendChild(wrap);
+    }
+
+    Albums.render = function () {
+      var sec = document.querySelector('section[data-view="albums"]');
+      if (!sec) return;
+      var board = sec.querySelector('#albums-board');
+      var countEl = sec.querySelector('#albums-count');
+      if (!board) return;
+      var all = (Store.get('studioos_albums') || []).map(normalizeAlbum).filter(Boolean);
+      var visible = Albums.filter(all);
+      if (countEl) countEl.textContent = String(visible.length);
+      board.innerHTML = '';
+      if (!all.length) {
+        var empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.innerHTML = '<div class="empty-emoji">\uD83D\uDCD6</div><h3>No albums yet</h3><p>Create an album to start tracking design and print.</p>' +
+          '<button class="btn btn-primary" type="button" data-empty-act="add-album">+ Add Album</button>';
+        board.appendChild(empty);
+        var btn = empty.querySelector('[data-empty-act="add-album"]');
+        if (btn) btn.addEventListener('click', function () { openAlbumForm(null); });
+        return;
+      }
+      if (Albums.state.view === 'timeline') renderAlbumTimeline(board, visible);
+      else renderAlbumCards(board, visible);
+    };
+
+    Albums.bind = function () {
+      if (Albums._bound) return;
+      Albums._bound = true;
+      var sec = document.querySelector('section[data-view="albums"]');
+      if (!sec) return;
+      var search = sec.querySelector('#albums-search');
+      if (search) {
+        search.addEventListener('input', Utils.debounce(function () {
+          Albums.state.search = search.value || '';
+          Albums.render();
+        }, 250));
+      }
+      sec.querySelectorAll('[data-al-status]').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          Albums.state.status = chip.dataset.alStatus;
+          sec.querySelectorAll('[data-al-status]').forEach(function (c) { c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
+          Albums.render();
+        });
+      });
+      sec.querySelectorAll('[data-al-view]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          Albums.state.view = btn.dataset.alView;
+          sec.querySelectorAll('[data-al-view]').forEach(function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+          Albums.render();
+        });
+      });
+      var addBtn = sec.querySelector('#albums-add-btn');
+      if (addBtn) addBtn.addEventListener('click', function () { openAlbumForm(null); });
+
+      sec.addEventListener('click', function (ev) {
+        var act = ev.target.closest('[data-al-act]');
+        var card = ev.target.closest('.album-card');
+        if (act && card) {
+          ev.stopPropagation();
+          var id = card.dataset.albumId;
+          var a = findAlbum(id);
+          if (!a) return;
+          var name = act.dataset.alAct;
+          if (name === 'next') albumMarkNext(id);
+          else if (name === 'wa') {
+            var c = findClient(a.clientId);
+            window.open(Utils.whatsappLink((c && (c.whatsapp || c.phone)) || '', albumWhatsappUpdate(a)), '_blank', 'noopener');
+          } else if (name === 'print') albumPrintSpec(a);
+          else if (name === 'deliver') albumMarkDelivered(id);
+          return;
+        }
+        if (card && !ev.target.closest('select')) {
+          openAlbumForm(findAlbum(card.dataset.albumId));
+        }
+      });
+      sec.addEventListener('change', function (ev) {
+        var sel = ev.target.closest('[data-al-move]');
+        if (!sel) return;
+        var card = sel.closest('.album-card');
+        if (!card) return;
+        albumChangeDesignStatus(card.dataset.albumId, sel.value);
+      });
+
+      ['studioos_albums','studioos_clients','studioos_bookings','studioos_payments'].forEach(function (k) {
+        Store.subscribe(k, Utils.debounce(function () {
+          if (Router.current === 'albums') Albums.render();
+        }, 250));
+      });
+    };
+
+    StudioOS.Albums = Albums;
+    StudioOS.openAlbumForm = openAlbumForm;
+
+    window.addEventListener('view:enter', function (ev) {
+      var view = ev.detail && ev.detail.view;
+      if (view === 'albums') {
+        Albums.bind();
+        Albums.render();
+      }
+    });
+    window.addEventListener('fab:albums', function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      openAlbumForm(null);
+    });
+    window.addEventListener('open:album-form', function (ev) {
+      var detail = (ev && ev.detail) || {};
+      openAlbumForm(detail.id ? findAlbum(detail.id) : null, detail);
+    });
+    // @endregion:js-albums
 
     // @endregion:js-modules
 
