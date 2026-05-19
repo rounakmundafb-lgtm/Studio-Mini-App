@@ -1968,7 +1968,7 @@
           <div class="chart-card"><h3>Team workload</h3><div class="chart-frame"><canvas id="chart-ins-team"></canvas></div></div>
         </div>
       </section><!-- @endregion:view-insights -->
-      <!-- @region:view-settings --><section data-view="settings"></section><!-- @endregion:view-settings -->
+      <!-- @region:view-settings --><section data-view="settings" hidden></section><!-- @endregion:view-settings -->
       <!-- @region:view-proof --><section data-view="proof" class="proof-view" hidden></section><!-- @endregion:view-proof -->
     </main>
   </div>
@@ -3513,7 +3513,8 @@
           e.preventDefault();
           t.click();
         });
-        window.addEventListener('fab:dashboard', function () {
+        window.addEventListener('fab:dashboard', function (ev) {
+          try { ev && ev.preventDefault && ev.preventDefault(); } catch (e) { /* ignore */ }
           window.dispatchEvent(new CustomEvent('open:booking-form'));
         });
         rerenderDebounced = Utils.debounce(function () {
@@ -11792,7 +11793,8 @@
         { icon: '\u{1F4DE}', text: 'Client repeatedly calls for updates' },
         { icon: '\u{1F4B8}', text: 'Payment forgotten, balance unrecovered' },
         { icon: '\u{1F500}', text: 'Team assignment confusion at last minute' },
-        { icon: '\u{1F4E6}', text: 'Delivery date missed' }
+        { icon: '\u{1F4E6}', text: 'Delivery date missed' },
+        { icon: '\u2754',    text: "Diary cannot answer 'who owes me money?'" }
       ];
       var STUDIOOS_ROWS = [
         { icon: '\u{1F4CA}', text: 'Booking pipeline with status flow' },
@@ -11835,7 +11837,10 @@
         if (observer) { try { observer.disconnect(); } catch (e) { /* ignore */ } observer = null; }
         var rm = reduceMotion();
         var rows = Utils.$$('.proof-row', sec);
-        if (rm === 'reduce' || rm === 'off') {
+        if (rm === 'reduce' || rm === 'off' || rm === 'light') {
+          // For reduced/off motion: skip the per-row stagger entirely.
+          // For 'light': also skip the IntersectionObserver fade-up; rely on the
+          // global [data-anim='light'] CSS rules for any subtle transition.
           rows.forEach(function (r) { r.classList.add('is-visible'); });
           return;
         }
@@ -12544,7 +12549,8 @@
       { id: 'team',      label: 'Team',      icon: 'user-check' },
       { id: 'messages',  label: 'Messages',  icon: 'message-circle' },
       { id: 'insights',  label: 'Insights',  icon: 'bar-chart-3' },
-      { id: 'settings',  label: 'Settings',  icon: 'settings' }
+      { id: 'settings',  label: 'Settings',  icon: 'settings' },
+      { id: 'proof',     label: 'Diary vs StudioOS', icon: 'book-marked' }
     ];
     var BOTTOM_NAV = [
       { id: 'dashboard', label: 'Home',     icon: 'home' },
@@ -12592,9 +12598,7 @@
             var cur = (StudioOS.Router && StudioOS.Router.current === it.id) ? ' aria-current="page"' : '';
             return '<button class="nav-item" data-view="' + it.id + '" data-icon="' + it.icon + '"' + cur + '>' +
               svgIconHTML(it.icon) + '<span>' + Utils.escapeHTML(it.label) + '</span></button>';
-          }).join('') +
-          '<div class="nav-section-label">Reference</div>' +
-          '<button class="nav-item" data-act="open-vs-diary"><span class="nav-icon" aria-hidden="true"></span><span>Diary vs StudioOS</span></button>';
+          }).join('');
         sidebar.addEventListener('click', sidebarClick, { once: false });
       }
       if (bottom) {
