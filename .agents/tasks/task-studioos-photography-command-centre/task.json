@@ -1,0 +1,43 @@
+{
+  "task_id": "task-studioos-photography-command-centre",
+  "task_description": "Build StudioOS, Photography Studio Command Centre as a single, premium index.html (HTML5 + CSS3 + vanilla JS + CDN libs) for /projects/sandbox/Studio-Mini-App/. Greenfield, no backend, no login, localStorage persistence, JSON backup, 8 themes, 13 modules, rule-based Lens Assistant chatbot, PDF/Excel/print exports, and Diary vs StudioOS proof screen.",
+  "status": "completed",
+  "feature_order": [
+    "FEAT-001",
+    "FEAT-002",
+    "FEAT-003",
+    "FEAT-004",
+    "FEAT-005",
+    "FEAT-006",
+    "FEAT-007"
+  ],
+  "blocked_reason": null,
+  "verification": {
+    "build": "pass",
+    "tests": "pass",
+    "test_quality": "pass",
+    "docker_build": "skipped",
+    "summary": "No build step; deliverable is a single static index.html (647,571 bytes / 12,877 lines after v2 fixes). Static-only verification ran in INTEGRATIONS_ONLY sandbox: (1) inline scripts extracted via regex and node --check passes with no syntax errors, (2) all 22 HTML region markers each appear exactly once and all 5 JS sub-regions (js-export-pdf, js-export-excel, js-print, js-proof, js-polish) are present and balanced (55 region begins / 55 region ends), (3) CDN libs jspdf and XLSX are feature-detected (Lucide removed in v1 fix), (4) @media print and prefers-reduced-motion stylesheets are present, (5) 'Diary vs StudioOS' anchor present, (6) no TODO/FIXME/lorem markers remain. No project tests to run (test_framework is None); the static checks above are the project-defined verification suite. No Dockerfile in the project so docker_build is skipped."
+  },
+  "review_history": {
+    "v1": {
+      "file": "2026-05-19-191514-review.md",
+      "issues_found": 10,
+      "fix_commits": ["8e01a82", "fa77e7d", "890530c", "8bc7861", "a8c655d"],
+      "verdict": "no verdict on v1"
+    },
+    "v2": {
+      "file": "2026-05-19-195241-review.md",
+      "issues_found": 3,
+      "issues_summary": "1) import-preview Esc focus leak (regression from v1), 2) Insights charts destroyed on entry (pre-existing, unmasked by v1 fix), 3) form-modal initial focus on readonly id input (regression from v1)",
+      "fix_commits": ["8aa7ade", "865ba73", "ec6bc1f"],
+      "verdict": "no verdict on v2"
+    },
+    "v3": {
+      "file": "2026-05-19-201137-review.md",
+      "issues_found": 3,
+      "issues_summary": "All non-blocking; recorded under Optional follow-ups: 1) hardcoded 7-id list in Dashboard.teardown is a maintenance hazard, 2) readonly id field is keyboard-unreachable via Shift+Tab through the trap (low-severity nit), 3) pre-existing trapStack accumulation still present (not introduced by v2 fixes)",
+      "verdict": "APPROVED"
+    }
+  }
+}
