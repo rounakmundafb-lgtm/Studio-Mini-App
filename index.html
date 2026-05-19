@@ -10021,13 +10021,41 @@
         });
       }
 
+      function teardown() {
+        // Cancel any pending re-render so it doesn't fire after we leave the view.
+        if (rerenderDebounced && typeof rerenderDebounced.cancel === 'function') {
+          try { rerenderDebounced.cancel(); } catch (e) { /* ignore */ }
+        }
+        // Destroy only the Insights canvases so we don't disturb other views' charts.
+        var ids = [
+          'chart-ins-revenue',
+          'chart-ins-package',
+          'chart-ins-shoot-type',
+          'chart-ins-editing',
+          'chart-ins-payment',
+          'chart-ins-delivery',
+          'chart-ins-team'
+        ];
+        if (StudioOS.Charts && typeof StudioOS.Charts.destroy === 'function') {
+          ids.forEach(function (id) {
+            try { StudioOS.Charts.destroy(id); } catch (e) { /* ignore */ }
+          });
+        }
+      }
+
       window.addEventListener('view:enter', function (ev) {
-        if (!ev || !ev.detail || ev.detail.view !== 'insights') return;
-        bindOnce();
-        render();
+        if (!ev || !ev.detail) return;
+        if (ev.detail.view === 'insights') {
+          bindOnce();
+          render();
+        } else {
+          // Tear down our own charts when leaving so we don't lean on
+          // Dashboard.teardown's global Charts.destroyAll() to clean up.
+          teardown();
+        }
       });
 
-      return { render: render, compute: compute, buildCards: buildCards, state: state };
+      return { render: render, teardown: teardown, compute: compute, buildCards: buildCards, state: state };
     })();
     StudioOS.Insights = Insights;
     // @endregion:js-insights
