@@ -6621,6 +6621,499 @@
     });
     // @endregion:js-albums
 
+    // @region:js-delivery
+    var DELIVERY_TYPES = ['Online Gallery','Google Drive Link','Pen Drive','Album','Printed Photos','Video Link'];
+    var DELIVERY_STATUSES = ['Pending','Ready','Sent','Viewed','Delivered','Issue Reported'];
+    var DELIVERY_TYPE_ICON = {
+      'Online Gallery': '\uD83C\uDF10',
+      'Google Drive Link': '\uD83D\uDCC1',
+      'Pen Drive': '\uD83D\uDCBE',
+      'Album': '\uD83D\uDCD6',
+      'Printed Photos': '\uD83D\uDDBC\uFE0F',
+      'Video Link': '\uD83C\uDFAC'
+    };
+    var DELIVERY_STATUS_COLOR = {
+      'Pending': '#9aa3c7',
+      'Ready': '#3ec0ff',
+      'Sent': '#ffb450',
+      'Viewed': '#b388ff',
+      'Delivered': '#33d66f',
+      'Issue Reported': '#ff5a6c'
+    };
+    var Delivery = {};
+    Delivery.state = { search: '', type: 'All', status: 'All', collapsed: { delivered: true } };
+
+    function defaultDelivery() {
+      return {
+        id: Utils.uid('DL'),
+        clientId: '',
+        clientName: '',
+        bookingId: '',
+        type: 'Online Gallery',
+        status: 'Pending',
+        date: Utils.todayISO(),
+        balanceDue: 0,
+        balanceManual: false,
+        link: '',
+        notes: ''
+      };
+    }
+
+    function normalizeDelivery(d) {
+      if (!d) return null;
+      var copy = Object.assign({}, d);
+      // Legacy field 'channel' from FEAT-004 maps to 'type'.
+      if (!copy.type && copy.channel) copy.type = copy.channel;
+      if (!copy.type || DELIVERY_TYPES.indexOf(copy.type) === -1) copy.type = 'Online Gallery';
+      if (!copy.status || DELIVERY_STATUSES.indexOf(copy.status) === -1) copy.status = 'Pending';
+      if (copy.balanceDue == null || copy.balanceDue === '') copy.balanceDue = 0;
+      copy.balanceDue = Number(copy.balanceDue) || 0;
+      return copy;
+    }
+
+    function findDelivery(id) {
+      return (Store.get('studioos_deliveries') || []).filter(function (d) { return d.id === id; })[0] || null;
+    }
+
+    function deliveryComputedBalance(d) {
+      if (d && d.balanceManual) return Number(d.balanceDue) || 0;
+      var b = findBooking(d && d.bookingId);
+      if (b) return bookingBalance(b);
+      return Number((d && d.balanceDue) || 0);
+    }
+
+    function deliveryDateChip(d) {
+      var diff = dayDiff(d.date);
+      if (diff === null) return { label: 'No date', cls: '' };
+      if (diff < 0) return { label: Math.abs(diff) + 'd ago', cls: 'past' };
+      if (diff === 0) return { label: 'Today', cls: 'urgent' };
+      if (diff === 1) return { label: 'Tomorrow', cls: 'urgent' };
+      if (diff <= 7) return { label: 'in ' + diff + 'd', cls: 'soon' };
+      return { label: 'in ' + diff + 'd', cls: '' };
+    }
+
+    function deliveryBucket(d) {
+      if (d.status === 'Issue Reported') return 'issue';
+      if (d.status === 'Delivered') return 'delivered';
+      if (deliveryComputedBalance(d) > 0) return 'balance';
+      if (d.type === 'Album') return 'album';
+      return 'online';
+    }
+
+    function deliveryProjectType(d) {
+      if (d && d.type === 'Album') return 'album';
+      if (d && d.type === 'Video Link') return 'video';
+      var b = findBooking(d && d.bookingId);
+      if (b && b.eventType) return b.eventType.toLowerCase();
+      var ed = (Store.get('studioos_editing') || []).filter(function (e) { return e.bookingId === (d && d.bookingId); })[0];
+      if (ed && ed.projectType) return ed.projectType.toLowerCase();
+      return 'project';
+    }
+
+    function deliveryWhatsappReady(d) {
+      var settings = Store.get('studioos_settings') || {};
+      var studio = (settings.studio && settings.studio.name) || 'Studio';
+      var c = findClient(d.clientId);
+      var name = (c && c.name) || d.clientName || 'there';
+      var bal = deliveryComputedBalance(d);
+      var pt = deliveryProjectType(d);
+      // Verbatim from spec.
+      return 'Hi ' + name + ', your ' + pt + ' is ready. Balance amount: \u20B9' + (Math.round(bal) || 0) +
+        '. We will share the delivery details soon. \u2014 ' + studio;
+    }
+
+    function deliveryWhatsappDelivered(d) {
+      var settings = Store.get('studioos_settings') || {};
+      var studio = (settings.studio && settings.studio.name) || 'Studio';
+      var c = findClient(d.clientId);
+      var name = (c && c.name) || d.clientName || 'there';
+      // Verbatim from spec.
+      return 'Hi ' + name + ', your photos/videos have been delivered. Thank you for choosing ' + studio +
+        '. Please share your feedback.';
+    }
+
+    function deliveryChangeStatus(id, status) {
+      if (DELIVERY_STATUSES.indexOf(status) === -1) return;
+      var d = findDelivery(id);
+      if (!d || d.status === status) return;
+      Store.patch('studioos_deliveries', function (list) {
+        return (list || []).map(function (x) { return x.id === id ? Object.assign({}, x, { status: status, updatedAt: new Date().toISOString() }) : x; });
+      });
+      logActivity('status', 'delivery', id, 'Status \u2192 ' + status);
+      try { SoundEngine.beep('success'); } catch (e) {}
+      // Cross-module: when delivery becomes Delivered, mark linked editing + booking Delivered.
+      if (status === 'Delivered') {
+        var fresh = findDelivery(id);
+        if (fresh && fresh.bookingId) {
+          var ed = (Store.get('studioos_editing') || []).filter(function (e) { return e.bookingId === fresh.bookingId && e.status !== 'Delivered'; })[0];
+          if (ed) {
+            Store.patch('studioos_editing', function (list) {
+              return (list || []).map(function (x) { return x.id === ed.id ? Object.assign({}, x, { status: 'Delivered', updatedAt: new Date().toISOString() }) : x; });
+            });
+            logActivity('status', 'editing', ed.id, 'Status \u2192 Delivered (from delivery ' + id + ')');
+          }
+          var b = findBooking(fresh.bookingId);
+          if (b && b.status !== 'Delivered') {
+            Store.patch('studioos_bookings', function (list) {
+              return (list || []).map(function (x) { return x.id === fresh.bookingId ? Object.assign({}, x, { status: 'Delivered', updatedAt: new Date().toISOString() }) : x; });
+            });
+            logActivity('status', 'booking', fresh.bookingId, 'Status \u2192 Delivered (from delivery ' + id + ')');
+          }
+        }
+        toast({ kind: 'success', title: '\uD83C\uDF89 Delivered!', body: 'Delivery ' + id + ' marked complete.' });
+        try { SoundEngine.beep('payment'); } catch (e2) {}
+      } else {
+        toast({ kind: 'success', title: 'Delivery \u2192 ' + status });
+      }
+    }
+
+    function deliveryReportIssue(id) {
+      Utils.confirmDialog('Mark this delivery as Issue Reported?').then(function (yes) {
+        if (!yes) return;
+        deliveryChangeStatus(id, 'Issue Reported');
+      });
+    }
+
+    function openDeliveryForm(existing, prefill) {
+      var isEdit = !!existing;
+      var d = existing ? Object.assign(defaultDelivery(), normalizeDelivery(existing)) : Object.assign(defaultDelivery(), prefill || {});
+      var bookings = (Store.get('studioos_bookings') || []).filter(function (b) { return b.status !== 'Cancelled'; });
+      var clients = Store.get('studioos_clients') || [];
+
+      var bookingOpts = '<option value="">(none)</option>' + bookings.map(function (b) {
+        return '<option value="' + Utils.escapeHTML(b.id) + '"' + (d.bookingId === b.id ? ' selected' : '') + '>' +
+          Utils.escapeHTML(b.id + ' \u00b7 ' + (b.clientName || '') + ' \u00b7 ' + (b.eventType || '')) + '</option>';
+      }).join('');
+      var clientOpts = '<option value="">\u2014</option>' + clients.map(function (c) {
+        return '<option value="' + Utils.escapeHTML(c.id) + '"' + (d.clientId === c.id ? ' selected' : '') + '>' + Utils.escapeHTML(c.name || c.id) + '</option>';
+      }).join('');
+
+      var content = document.createElement('div');
+      content.innerHTML =
+        '<h3>' + (isEdit ? 'Edit Delivery' : 'Add Delivery') + '</h3>' +
+        '<form id="delivery-form" autocomplete="off" novalidate>' +
+        '<div class="form-grid">' +
+          '<div class="field"><label>Delivery ID</label><input type="text" value="' + Utils.escapeHTML(d.id) + '" readonly></div>' +
+          '<div class="field"><label>Client *</label><select name="clientId" required>' + clientOpts + '</select></div>' +
+          '<div class="field"><label>Booking</label><select name="bookingId" data-role="booking">' + bookingOpts + '</select></div>' +
+          '<div class="field"><label>Type *</label><select name="type" required>' +
+            DELIVERY_TYPES.map(function (t) { return '<option' + (d.type === t ? ' selected' : '') + '>' + Utils.escapeHTML(t) + '</option>'; }).join('') +
+          '</select></div>' +
+          '<div class="field"><label>Delivery Date</label><input type="date" name="date" value="' + Utils.escapeHTML(d.date || '') + '"></div>' +
+          '<div class="field"><label>Status</label><select name="status">' +
+            DELIVERY_STATUSES.map(function (s) { return '<option' + (d.status === s ? ' selected' : '') + '>' + Utils.escapeHTML(s) + '</option>'; }).join('') +
+          '</select></div>' +
+          '<div class="field"><label>Balance Due \u20B9</label><input type="number" name="balanceDue" min="0" step="100" value="' + Utils.escapeHTML(String(deliveryComputedBalance(d) || 0)) + '" data-role="balance"></div>' +
+          '<div class="field"><label><input type="checkbox" name="balanceManual"' + (d.balanceManual ? ' checked' : '') + ' data-role="balance-manual"> Override (don\u2019t auto-compute)</label></div>' +
+          '<div class="field full"><label>Link / File Reference</label><input type="text" name="link" placeholder="https://... or filename.zip" value="' + Utils.escapeHTML(d.link || '') + '"></div>' +
+          '<div class="field full"><label>Notes</label><textarea name="notes" rows="3">' + Utils.escapeHTML(d.notes || '') + '</textarea></div>' +
+        '</div>' +
+        '<div class="modal-actions">' +
+          (isEdit ? '<button type="button" class="btn btn-danger" data-act="delete">Delete</button>' : '') +
+          '<button type="button" class="btn btn-ghost" data-act="cancel">Cancel</button>' +
+          '<button type="submit" class="btn btn-primary">Save</button>' +
+        '</div>' +
+        '</form>';
+      var ctrl = openFormModal(content);
+      var form = content.querySelector('#delivery-form');
+
+      var bkSel = form.querySelector('[data-role="booking"]');
+      var clSel = form.querySelector('select[name="clientId"]');
+      var balInp = form.querySelector('[data-role="balance"]');
+      var balChk = form.querySelector('[data-role="balance-manual"]');
+      function syncBalance() {
+        if (balChk.checked) return;
+        var bk = findBooking(bkSel.value);
+        balInp.value = bk ? Math.round(bookingBalance(bk)) : 0;
+      }
+      bkSel.addEventListener('change', function () {
+        var b = findBooking(bkSel.value);
+        if (b && b.clientId && clSel) clSel.value = b.clientId;
+        syncBalance();
+      });
+      balChk.addEventListener('change', syncBalance);
+
+      content.querySelector('[data-act="cancel"]').addEventListener('click', ctrl.close);
+      var del = content.querySelector('[data-act="delete"]');
+      if (del) {
+        del.addEventListener('click', function () {
+          Utils.confirmDialog('Delete this delivery?').then(function (yes) {
+            if (!yes) return;
+            Store.patch('studioos_deliveries', function (list) { return (list || []).filter(function (x) { return x.id !== d.id; }); });
+            logActivity('delete', 'delivery', d.id, 'Deleted delivery ' + d.id);
+            try { SoundEngine.beep('alert'); } catch (e2) {}
+            toast({ kind: 'success', title: 'Delivery deleted' });
+            ctrl.close();
+          });
+        });
+      }
+
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var fd = new FormData(form);
+        var clientId = String(fd.get('clientId') || '').trim();
+        if (!clientId) { toast({ kind: 'error', title: 'Client required' }); return; }
+        var bookingId = String(fd.get('bookingId') || '');
+        var bk = findBooking(bookingId);
+        var c = findClient(clientId);
+        var statusBefore = d.status;
+        var statusAfter = String(fd.get('status') || 'Pending');
+        var saved = Object.assign({}, d, {
+          clientId: clientId,
+          clientName: (c && c.name) || (bk && bk.clientName) || d.clientName || '',
+          bookingId: bookingId || '',
+          type: String(fd.get('type') || 'Online Gallery'),
+          status: statusAfter,
+          date: String(fd.get('date') || Utils.todayISO()),
+          balanceDue: Number(fd.get('balanceDue') || 0) || 0,
+          balanceManual: !!fd.get('balanceManual'),
+          link: String(fd.get('link') || ''),
+          notes: String(fd.get('notes') || ''),
+          updatedAt: new Date().toISOString()
+        });
+        if (!isEdit) saved.createdAt = saved.updatedAt;
+        Store.patch('studioos_deliveries', function (list) {
+          list = Array.isArray(list) ? list.slice() : [];
+          var idx = -1;
+          for (var i = 0; i < list.length; i++) if (list[i].id === saved.id) { idx = i; break; }
+          if (idx === -1) list.push(saved); else list[idx] = saved;
+          return list;
+        });
+        logActivity(isEdit ? 'update' : 'create', 'delivery', saved.id, (isEdit ? 'Updated' : 'Created') + ' delivery ' + saved.id);
+        toast({ kind: 'success', title: 'Saved \u2713', body: 'Delivery ' + saved.id });
+        try { SoundEngine.beep('save'); } catch (e2) {}
+        // If status changed to Delivered via the form, run the same cross-module wiring.
+        if (statusAfter === 'Delivered' && statusBefore !== 'Delivered') {
+          // Re-trigger via deliveryChangeStatus by toggling: simpler to inline same effects.
+          if (saved.bookingId) {
+            var ed = (Store.get('studioos_editing') || []).filter(function (e) { return e.bookingId === saved.bookingId && e.status !== 'Delivered'; })[0];
+            if (ed) {
+              Store.patch('studioos_editing', function (list) {
+                return (list || []).map(function (x) { return x.id === ed.id ? Object.assign({}, x, { status: 'Delivered', updatedAt: new Date().toISOString() }) : x; });
+              });
+              logActivity('status', 'editing', ed.id, 'Status \u2192 Delivered (from delivery ' + saved.id + ')');
+            }
+            var bk2 = findBooking(saved.bookingId);
+            if (bk2 && bk2.status !== 'Delivered') {
+              Store.patch('studioos_bookings', function (list) {
+                return (list || []).map(function (x) { return x.id === saved.bookingId ? Object.assign({}, x, { status: 'Delivered', updatedAt: new Date().toISOString() }) : x; });
+              });
+              logActivity('status', 'booking', saved.bookingId, 'Status \u2192 Delivered (from delivery ' + saved.id + ')');
+            }
+          }
+        }
+        ctrl.close();
+      });
+      return ctrl;
+    }
+
+    Delivery.filter = function (list) {
+      var q = String(Delivery.state.search || '').toLowerCase().trim();
+      var t = Delivery.state.type;
+      var st = Delivery.state.status;
+      return (list || []).map(normalizeDelivery).filter(function (d) {
+        if (!d) return false;
+        if (t && t !== 'All' && d.type !== t) return false;
+        if (st && st !== 'All' && d.status !== st) return false;
+        if (!q) return true;
+        var c = findClient(d.clientId);
+        var hay = [d.id, d.clientName, c && c.name, d.type, d.link, d.notes, d.bookingId].join(' ').toLowerCase();
+        return hay.indexOf(q) !== -1;
+      });
+    };
+
+    function buildDeliveryCard(d) {
+      var c = findClient(d.clientId);
+      var date = deliveryDateChip(d);
+      var bal = deliveryComputedBalance(d);
+      var icon = DELIVERY_TYPE_ICON[d.type] || '\uD83D\uDCE6';
+      var col = DELIVERY_STATUS_COLOR[d.status] || 'var(--muted)';
+      var card = document.createElement('div');
+      card.className = 'delivery-card';
+      card.dataset.deliveryId = d.id;
+      var linkPreview = '';
+      if (d.link) {
+        var safe = Utils.escapeHTML(d.link);
+        if (/^https?:\/\//i.test(d.link)) {
+          linkPreview = '<a class="client-meta" href="' + safe + '" target="_blank" rel="noopener" style="font-size:11px">\uD83D\uDD17 ' + safe + '</a>';
+        } else {
+          linkPreview = '<div class="client-meta" style="font-size:11px">\uD83D\uDCC4 ' + safe + '</div>';
+        }
+      }
+      card.innerHTML =
+        '<div class="row" style="gap:8px;align-items:center">' +
+          clientAvatarHTML(c) +
+          '<div style="flex:1;min-width:0">' +
+            '<div class="client-name" style="font-size:13px">' + Utils.escapeHTML((c && c.name) || d.clientName || 'Unknown') + '</div>' +
+            '<div class="client-meta">' + Utils.escapeHTML(icon + ' ' + d.type) + '</div>' +
+          '</div>' +
+          '<span class="countdown-chip ' + Utils.escapeHTML(date.cls) + '" title="Delivery date">' + Utils.escapeHTML(date.label) + '</span>' +
+        '</div>' +
+        '<div class="row" style="gap:6px;flex-wrap:wrap">' +
+          '<span class="stat-pill" style="font-size:11px;background:' + col + '20;color:' + col + '">' + Utils.escapeHTML(d.status) + '</span>' +
+          (bal > 0 ? '<span class="stat-pill danger" style="font-size:11px">Balance ' + Utils.escapeHTML(fmtMoney(bal)) + '</span>' : '<span class="stat-pill success" style="font-size:11px">No balance</span>') +
+          (d.bookingId ? '<span class="stat-pill" style="font-size:11px">' + Utils.escapeHTML(d.bookingId) + '</span>' : '') +
+        '</div>' +
+        (linkPreview || '') +
+        '<div class="quick-btns">' +
+          '<button class="icon-btn wa" type="button" data-dl-act="wa-ready" title="WhatsApp Ready">WA Ready</button>' +
+          '<button class="icon-btn wa" type="button" data-dl-act="wa-delivered" title="WhatsApp Delivered">WA Delivered</button>' +
+          '<button class="icon-btn" type="button" data-dl-act="sent">Mark Sent</button>' +
+          '<button class="icon-btn" type="button" data-dl-act="viewed">Mark Viewed</button>' +
+          '<button class="icon-btn" type="button" data-dl-act="deliver">Mark Delivered</button>' +
+          '<button class="icon-btn" type="button" data-dl-act="issue">Report Issue</button>' +
+        '</div>';
+      return card;
+    }
+
+    var DELIVERY_SECTIONS = [
+      { key: 'online',    label: 'Online delivery ready',  emoji: '\uD83C\uDF10' },
+      { key: 'album',     label: 'Album delivery pending', emoji: '\uD83D\uDCD6' },
+      { key: 'balance',   label: 'Balance pending',         emoji: '\uD83D\uDCB0' },
+      { key: 'delivered', label: 'Delivered projects',      emoji: '\u2705', collapsible: true },
+      { key: 'issue',     label: 'Issue reported',          emoji: '\u26A0\uFE0F' }
+    ];
+
+    Delivery.render = function () {
+      var sec = document.querySelector('section[data-view="delivery"]');
+      if (!sec) return;
+      var board = sec.querySelector('#delivery-board');
+      var countEl = sec.querySelector('#delivery-count');
+      if (!board) return;
+      var all = (Store.get('studioos_deliveries') || []).map(normalizeDelivery).filter(Boolean);
+      var visible = Delivery.filter(all);
+      if (countEl) countEl.textContent = String(visible.length);
+      board.innerHTML = '';
+      if (!all.length) {
+        var empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.innerHTML = '<div class="empty-emoji">\uD83D\uDCE6</div><h3>No deliveries yet</h3><p>Track every drive, gallery and album hand-off.</p>' +
+          '<button class="btn btn-primary" type="button" data-empty-act="add-delivery">+ Add Delivery</button>';
+        board.appendChild(empty);
+        var btn = empty.querySelector('[data-empty-act="add-delivery"]');
+        if (btn) btn.addEventListener('click', function () { openDeliveryForm(null); });
+        return;
+      }
+      var grouped = { online: [], album: [], balance: [], delivered: [], issue: [] };
+      visible.forEach(function (d) { grouped[deliveryBucket(d)].push(d); });
+      var stack = document.createElement('div');
+      stack.className = 'stack-md';
+      DELIVERY_SECTIONS.forEach(function (sect) {
+        var rows = grouped[sect.key] || [];
+        var section = document.createElement('div');
+        section.className = 'group-section';
+        if (sect.collapsible && Delivery.state.collapsed[sect.key]) section.dataset.collapsed = 'true';
+        section.innerHTML =
+          '<div class="group-head" data-dl-section="' + sect.key + '">' +
+            '<h3>' + sect.emoji + ' ' + Utils.escapeHTML(sect.label) + ' <span class="module-count">' + rows.length + '</span></h3>' +
+            (sect.collapsible ? '<span class="filter-chip">' + (Delivery.state.collapsed[sect.key] ? 'Show' : 'Hide') + '</span>' : '') +
+          '</div>' +
+          '<div class="group-body"></div>';
+        var body = section.querySelector('.group-body');
+        if (!rows.length) {
+          var em = document.createElement('div');
+          em.className = 'kanban-empty';
+          em.textContent = '\u2014';
+          body.appendChild(em);
+        } else {
+          rows.forEach(function (d) { body.appendChild(buildDeliveryCard(d)); });
+        }
+        if (sect.collapsible) {
+          section.querySelector('.group-head').addEventListener('click', function () {
+            Delivery.state.collapsed[sect.key] = !Delivery.state.collapsed[sect.key];
+            Delivery.render();
+          });
+        }
+        stack.appendChild(section);
+      });
+      board.appendChild(stack);
+    };
+
+    Delivery.bind = function () {
+      if (Delivery._bound) return;
+      Delivery._bound = true;
+      var sec = document.querySelector('section[data-view="delivery"]');
+      if (!sec) return;
+      var search = sec.querySelector('#delivery-search');
+      if (search) {
+        search.addEventListener('input', Utils.debounce(function () {
+          Delivery.state.search = search.value || '';
+          Delivery.render();
+        }, 250));
+      }
+      sec.querySelectorAll('[data-dl-type]').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          Delivery.state.type = chip.dataset.dlType;
+          sec.querySelectorAll('[data-dl-type]').forEach(function (c) { c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
+          Delivery.render();
+        });
+      });
+      sec.querySelectorAll('[data-dl-status]').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          var v = chip.dataset.dlStatus;
+          // The scaffolding chip uses 'Issue' as shorthand; map to the canonical status.
+          if (v === 'Issue') v = 'Issue Reported';
+          Delivery.state.status = v;
+          sec.querySelectorAll('[data-dl-status]').forEach(function (c) { c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
+          Delivery.render();
+        });
+      });
+      var addBtn = sec.querySelector('#delivery-add-btn');
+      if (addBtn) addBtn.addEventListener('click', function () { openDeliveryForm(null); });
+
+      sec.addEventListener('click', function (ev) {
+        var act = ev.target.closest('[data-dl-act]');
+        var card = ev.target.closest('.delivery-card');
+        if (act && card) {
+          ev.stopPropagation();
+          var id = card.dataset.deliveryId;
+          var d = findDelivery(id);
+          if (!d) return;
+          var name = act.dataset.dlAct;
+          var c = findClient(d.clientId);
+          var phone = (c && (c.whatsapp || c.phone)) || '';
+          if (name === 'wa-ready') {
+            window.open(Utils.whatsappLink(phone, deliveryWhatsappReady(d)), '_blank', 'noopener');
+          } else if (name === 'wa-delivered') {
+            window.open(Utils.whatsappLink(phone, deliveryWhatsappDelivered(d)), '_blank', 'noopener');
+          } else if (name === 'sent') deliveryChangeStatus(id, 'Sent');
+          else if (name === 'viewed') deliveryChangeStatus(id, 'Viewed');
+          else if (name === 'deliver') deliveryChangeStatus(id, 'Delivered');
+          else if (name === 'issue') deliveryReportIssue(id);
+          return;
+        }
+        if (card && !ev.target.closest('a')) {
+          openDeliveryForm(findDelivery(card.dataset.deliveryId));
+        }
+      });
+
+      ['studioos_deliveries','studioos_clients','studioos_bookings','studioos_payments','studioos_editing'].forEach(function (k) {
+        Store.subscribe(k, Utils.debounce(function () {
+          if (Router.current === 'delivery') Delivery.render();
+        }, 250));
+      });
+    };
+
+    StudioOS.Delivery = Delivery;
+    StudioOS.openDeliveryForm = openDeliveryForm;
+
+    window.addEventListener('view:enter', function (ev) {
+      var view = ev.detail && ev.detail.view;
+      if (view === 'delivery') {
+        Delivery.bind();
+        Delivery.render();
+      }
+    });
+    window.addEventListener('fab:delivery', function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      openDeliveryForm(null);
+    });
+    window.addEventListener('open:delivery-form', function (ev) {
+      var detail = (ev && ev.detail) || {};
+      openDeliveryForm(detail.id ? findDelivery(detail.id) : null, detail);
+    });
+    // @endregion:js-delivery
+
     // @endregion:js-modules
 
     // @region:js-settings-view
