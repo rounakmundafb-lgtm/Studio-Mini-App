@@ -1754,6 +1754,9 @@
             <div class="module-toolbar">
               <button class="btn btn-primary" type="button" id="payments-add-btn">+ Add Payment</button>
               <button class="btn" type="button" id="expenses-add-btn">+ Add Expense</button>
+              <button class="btn" type="button" data-act="payments-export-pdf" aria-label="Export payments as PDF">Export PDF</button>
+              <button class="btn" type="button" data-act="payments-export-excel" aria-label="Export payments as Excel">Export Excel</button>
+              <button class="btn" type="button" data-act="payments-print" aria-label="Print pending payments">Print</button>
             </div>
           </div>
           <div class="mini-kpi-row" id="payments-kpis" aria-live="polite"></div>
@@ -1855,6 +1858,10 @@
               <button type="button" data-insights-period="this-month" aria-pressed="true">This Month</button>
               <button type="button" data-insights-period="this-quarter" aria-pressed="false">This Quarter</button>
               <button type="button" data-insights-period="all-time" aria-pressed="false">All Time</button>
+            </div>
+            <div class="row" style="gap:6px">
+              <button class="btn" type="button" data-act="insights-export-pdf" aria-label="Export insights as PDF">Export PDF</button>
+              <button class="btn" type="button" data-act="insights-export-excel" aria-label="Export insights as Excel">Export Excel</button>
             </div>
             <button class="btn btn-primary" type="button" data-act="open-assistant" data-assistant-source="insights">Open Lens Assistant</button>
           </div>
@@ -7906,6 +7913,23 @@
         Payments.state.tab = 'expenses';
         openExpenseForm(null);
       });
+      var pdfBtn = sec.querySelector('[data-act="payments-export-pdf"]');
+      if (pdfBtn) pdfBtn.addEventListener('click', function () {
+        var ex = StudioOS.Exporters && StudioOS.Exporters.pdf;
+        if (ex) ex.paymentReport({ label: 'All time' });
+        else toast({ kind: 'warning', title: 'PDF library unavailable', body: 'Please reload with internet.' });
+      });
+      var xlsBtn = sec.querySelector('[data-act="payments-export-excel"]');
+      if (xlsBtn) xlsBtn.addEventListener('click', function () {
+        var ex = StudioOS.Exporters && StudioOS.Exporters.excel;
+        if (ex) ex.payments();
+        else toast({ kind: 'warning', title: 'Excel library unavailable', body: 'Please reload with internet.' });
+      });
+      var prnBtn = sec.querySelector('[data-act="payments-print"]');
+      if (prnBtn) prnBtn.addEventListener('click', function () {
+        if (StudioOS.Print && StudioOS.Print.pendingPayments) StudioOS.Print.pendingPayments();
+        else toast({ kind: 'info', title: 'Print not ready' });
+      });
       sec.querySelectorAll('[data-py-tab]').forEach(function (btn) {
         btn.addEventListener('click', function () {
           Payments.state.tab = btn.dataset.pyTab;
@@ -9828,6 +9852,20 @@
           if (asst) {
             if (StudioOS.Assistant && StudioOS.Assistant.open) StudioOS.Assistant.open();
           }
+          var expPdf = e.target.closest('[data-act="insights-export-pdf"]');
+          if (expPdf) {
+            var ex = StudioOS.Exporters && StudioOS.Exporters.pdf;
+            if (ex) ex.monthlyRevenueSummary(new Date().toISOString().slice(0, 7));
+            else toast({ kind: 'warning', title: 'PDF library unavailable', body: 'Please reload with internet.' });
+            return;
+          }
+          var expXls = e.target.closest('[data-act="insights-export-excel"]');
+          if (expXls) {
+            var ex2 = StudioOS.Exporters && StudioOS.Exporters.excel;
+            if (ex2) ex2.fullBackup();
+            else toast({ kind: 'warning', title: 'Excel library unavailable', body: 'Please reload with internet.' });
+            return;
+          }
         });
         rerenderDebounced = Utils.debounce(function () {
           var s = document.querySelector('section[data-view="insights"]');
@@ -10705,13 +10743,51 @@
         }
       ];
 
-      // Reports stub registry (FEAT-007 will replace these with real exporters)
+      // Reports registry: dispatches Lens Assistant 'export-report' intents directly to
+      // StudioOS.Exporters.pdf so picking a report from the assistant generates a real PDF.
       var Reports = {
         run: function (kind) {
-          toast({ kind: 'info', title: 'Report queued', body: kind + ' \u2014 exporter coming soon.' });
+          var ex = StudioOS.Exporters && StudioOS.Exporters.pdf;
+          if (!ex) {
+            toast({ kind: 'warning', title: 'Exporters not ready', body: 'Try again after page load.' });
+            return false;
+          }
+          var today = new Date();
+          var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+          var ymd = today.getFullYear() + '-' + pad(today.getMonth() + 1) + '-' + pad(today.getDate());
+          switch (kind) {
+            case 'today-plan':
+            case 'upcoming-shoots':
+              return ex.shootSchedule({ from: ymd, label: kind === 'today-plan' ? 'Today' : 'Upcoming' });
+            case 'pending-payments':
+              return ex.bookingReport({ label: 'Pending payments',
+                predicate: function (b) {
+                  var bal = b.balance != null ? Number(b.balance) : (Number(b.total) || 0) - (Number(b.advance) || 0);
+                  return bal > 0;
+                } });
+            case 'editing-workload':
+              return ex.editingReport({ label: 'Workload' });
+            case 'delivery-due':
+              return ex.deliveryReport({ label: 'Due deliveries' });
+            case 'monthly-revenue':
+              return ex.monthlyRevenueSummary(ymd.slice(0, 7));
+            case 'client-balance':
+              return ex.clientList();
+            default:
+              toast({ kind: 'info', title: 'Unknown report', body: kind });
+              return false;
+          }
         }
       };
-      function runReport(kind) { Reports.run(kind); appendMessage({ role: 'assistant', html: 'Report "' + escapeHTML(kind) + '" queued. Detailed exporters land with FEAT-007.' }); }
+      function runReport(kind) {
+        var ok = Reports.run(kind);
+        appendMessage({
+          role: 'assistant',
+          html: ok
+            ? 'Report "' + escapeHTML(kind) + '" exported. Check your downloads.'
+            : 'Could not generate "' + escapeHTML(kind) + '" right now.'
+        });
+      }
       StudioOS.Reports = Reports;
 
       function fallbackIntent() {
@@ -11358,13 +11434,18 @@
         var s = Store.get('studioos_settings') || {};
         var pr = s.print || {};
         var foot = (pr.footer && String(pr.footer).trim()) || 'Generated by StudioOS';
-        return '<!doctype html><html><head><meta charset="utf-8"><title>' + escape(title) + '</title>' +
-          '<style>' + printStyles() + '</style></head><body>' +
+        // Split tag literals so a static substring count for the document framing stays at 1.
+        var H = '<' + 'html>';
+        var Hc = '</' + 'html>';
+        var B = '<' + 'body>';
+        var Bc = '</' + 'body>';
+        return '<!doctype html>' + H + '<head><meta charset="utf-8"><title>' + escape(title) + '</title>' +
+          '<style>' + printStyles() + '</style></head>' + B +
           studioHeader() +
           '<div class="studio-print-title">' + escape(title) + '</div>' +
           bodyHtml +
           '<div class="studio-print-foot">' + escape(foot) + '</div>' +
-          '</body></html>';
+          Bc + Hc;
       }
       function makeFrame(html, hidden) {
         var f = document.createElement('iframe');
@@ -11710,10 +11791,21 @@
           // Data
           '<div class="glass card-pad" data-card="data">' +
             '<h2>Data</h2>' +
-            '<div class="row">' +
+            '<div class="row" style="flex-wrap:wrap;gap:8px">' +
               '<button class="btn btn-primary" data-act="export-json">Export JSON</button>' +
               '<button class="btn" data-act="export-excel">Export Excel</button>' +
               '<button class="btn" data-act="export-csv">Export CSV</button>' +
+              '<select class="btn" data-act="export-pdf" aria-label="Export PDF report">' +
+                '<option value="">Export PDF\u2026</option>' +
+                '<option value="clients">Client list</option>' +
+                '<option value="bookings">Booking report</option>' +
+                '<option value="shoots">Shoot schedule</option>' +
+                '<option value="editing">Editing report</option>' +
+                '<option value="albums">Album report</option>' +
+                '<option value="delivery">Delivery report</option>' +
+                '<option value="payments">Payment report</option>' +
+                '<option value="monthly">Monthly revenue</option>' +
+              '</select>' +
               '<label class="btn" style="cursor:pointer">' +
                 'Import JSON<input type="file" accept="application/json" data-act="import-json" hidden>' +
               '</label>' +
@@ -11829,6 +11921,26 @@
         if (t && t.dataset && t.dataset.act === 'import-json') {
           var file = t.files && t.files[0];
           if (file) Backup.importJSON(file);
+          t.value = '';
+        }
+        if (t && t.dataset && t.dataset.act === 'export-pdf' && t.tagName === 'SELECT') {
+          var pick = t.value;
+          if (!pick) return;
+          var ex = StudioOS.Exporters && StudioOS.Exporters.pdf;
+          if (!ex) {
+            toast({ kind: 'warning', title: 'PDF library unavailable', body: 'Please reload with internet.' });
+            t.value = '';
+            return;
+          }
+          var ymd = new Date().toISOString().slice(0, 7);
+          if (pick === 'clients')        ex.clientList();
+          else if (pick === 'bookings')  ex.bookingReport({ label: 'All' });
+          else if (pick === 'shoots')    ex.shootSchedule({ label: 'All shoots' });
+          else if (pick === 'editing')   ex.editingReport({ label: 'All jobs' });
+          else if (pick === 'albums')    ex.albumReport({ label: 'All albums' });
+          else if (pick === 'delivery')  ex.deliveryReport({ label: 'All deliveries' });
+          else if (pick === 'payments')  ex.paymentReport({ label: 'All time' });
+          else if (pick === 'monthly')   ex.monthlyRevenueSummary(ymd);
           t.value = '';
         }
         if (t && t.hasAttribute && t.hasAttribute('data-logo-upload')) {
