@@ -2073,7 +2073,9 @@
           '<button class="btn btn-ghost" data-act="no">Cancel</button>' +
           '<button class="btn btn-primary" data-act="yes">Confirm</button>' +
           '</div></div>';
+        var releaseTrap = null;
         function close(val) {
+          if (releaseTrap) { try { releaseTrap(); } catch (e) { /* ignore */ } releaseTrap = null; }
           back.remove();
           resolve(val);
         }
@@ -2083,6 +2085,11 @@
         back.querySelector('[data-act="yes"]').addEventListener('click', function () { close(true); });
         back.querySelector('[data-act="no"]').addEventListener('click', function () { close(false); });
         root.appendChild(back);
+        try {
+          if (StudioOS.Polish && StudioOS.Polish.trapFocus) {
+            releaseTrap = StudioOS.Polish.trapFocus(back.querySelector('.modal'));
+          }
+        } catch (e) { /* ignore */ }
       });
     };
     Utils.copyToClipboard = function (text) {
@@ -2532,7 +2539,11 @@
         '<button class="btn" data-act="merge">Merge</button>' +
         '<button class="btn btn-primary" data-act="replace">Replace All</button>' +
         '</div></div>';
-      function close() { back.remove(); }
+      function close() {
+        if (releaseTrap) { try { releaseTrap(); } catch (e) { /* ignore */ } releaseTrap = null; }
+        back.remove();
+      }
+      var releaseTrap = null;
       back.addEventListener('click', function (e) { if (e.target === back) close(); });
       back.querySelector('[data-act="cancel"]').addEventListener('click', close);
       back.querySelector('[data-act="replace"]').addEventListener('click', function () {
@@ -2542,6 +2553,11 @@
         Backup.applyMerge(data); close();
       });
       root.appendChild(back);
+      try {
+        if (StudioOS.Polish && StudioOS.Polish.trapFocus) {
+          releaseTrap = StudioOS.Polish.trapFocus(back.querySelector('.modal'));
+        }
+      } catch (e) { /* ignore */ }
     };
     Backup.applyReplace = function (data) {
       STORE_KEYS.forEach(function (k) {
@@ -3696,9 +3712,19 @@
       modal.appendChild(content);
       back.appendChild(modal);
       back.addEventListener('click', function (e) { if (e.target === back) close(); });
-      function close() { if (back.parentNode) back.parentNode.removeChild(back); }
+      var releaseTrap = null;
+      function close() {
+        if (releaseTrap) { try { releaseTrap(); } catch (e) { /* ignore */ } releaseTrap = null; }
+        if (back.parentNode) back.parentNode.removeChild(back);
+      }
       back._close = close;
       root.appendChild(back);
+      // wrap focus inside the modal so Tab cannot leak to the page below
+      try {
+        if (StudioOS.Polish && StudioOS.Polish.trapFocus) {
+          releaseTrap = StudioOS.Polish.trapFocus(modal);
+        }
+      } catch (e) { /* ignore */ }
       // ESC to close
       function onKey(e) {
         if (e.key === 'Escape') { close(); document.removeEventListener('keydown', onKey); }
@@ -3969,7 +3995,13 @@
         '</div>';
       document.body.appendChild(back);
       document.body.appendChild(drawer);
-      Clients._drawer = { clientId: clientId, back: back, drawer: drawer, tab: tab || 'summary' };
+      var releaseTrap = null;
+      try {
+        if (StudioOS.Polish && StudioOS.Polish.trapFocus) {
+          releaseTrap = StudioOS.Polish.trapFocus(drawer);
+        }
+      } catch (e) { /* ignore */ }
+      Clients._drawer = { clientId: clientId, back: back, drawer: drawer, tab: tab || 'summary', releaseTrap: releaseTrap };
       back.addEventListener('click', Clients.closeDrawer);
       drawer.querySelector('[data-act="close-drawer"]').addEventListener('click', Clients.closeDrawer);
       drawer.querySelector('[data-act="edit"]').addEventListener('click', function () { openClientForm(findClient(clientId)); });
@@ -4104,6 +4136,9 @@
 
     Clients.closeDrawer = function () {
       if (!Clients._drawer) return;
+      if (Clients._drawer.releaseTrap) {
+        try { Clients._drawer.releaseTrap(); } catch (e) { /* ignore */ }
+      }
       try { Clients._drawer.back.remove(); } catch (e) {}
       try { Clients._drawer.drawer.remove(); } catch (e) {}
       Clients._drawer = null;
