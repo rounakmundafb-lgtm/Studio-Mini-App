@@ -1108,6 +1108,81 @@
       .kanban-wrap { grid-auto-columns: minmax(82vw, 86vw); }
       .client-grid { grid-template-columns: 1fr; }
     }
+
+    /* ===== FEAT-004: Shoots + Editing modules ===== */
+    .shoot-card, .editing-card {
+      background: var(--card); border: 1px solid var(--card-border); border-radius: 14px;
+      padding: 12px; display: flex; flex-direction: column; gap: 8px; position: relative;
+      transition: transform .15s ease, box-shadow .2s ease; min-height: 140px;
+    }
+    .shoot-card:hover, .editing-card:hover { transform: translateY(-1px); box-shadow: var(--glow); }
+    .shoot-card .priority-dot, .editing-card .priority-dot {
+      position: absolute; top: 8px; right: 8px;
+      width: 8px; height: 8px; border-radius: 999px;
+    }
+    .editing-card[data-priority='Low']    .priority-dot { background: var(--info, #6ea8ff); }
+    .editing-card[data-priority='Normal'] .priority-dot { background: var(--success, #50c88c); }
+    .editing-card[data-priority='High']   .priority-dot { background: var(--warning, #ffb450); }
+    .editing-card[data-priority='Urgent'] .priority-dot { background: var(--danger, #ff5a6c); animation: pulseDot 1.5s ease-in-out infinite; }
+    .time-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 9px; border-radius: 999px;
+      background: var(--accent-soft); color: var(--accent);
+      font-size: 11px; font-weight: 700; letter-spacing: 0.2px;
+    }
+    .equip-bar {
+      display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted);
+    }
+    .equip-bar .bar { flex: 1; height: 6px; background: var(--bg-soft); border-radius: 999px; overflow: hidden; }
+    .equip-bar .bar > span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: 999px; }
+    .equip-row { display: flex; flex-wrap: wrap; gap: 4px; }
+    .equip-chip {
+      padding: 3px 8px; border-radius: 999px;
+      background: var(--bg-soft); color: var(--muted);
+      border: 1px solid var(--card-border); font-size: 11px; cursor: pointer;
+    }
+    .equip-chip.checked { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+
+    .quick-btns { display: flex; flex-wrap: wrap; gap: 4px; }
+    .quick-btns .icon-btn { font-size: 11px; padding: 4px 8px; border-radius: 8px; }
+    .icon-btn.wa { background: rgba(37,211,102,0.16); color: #25d366; }
+
+    .map-link { font-size: 11px; color: var(--accent); text-decoration: underline; cursor: pointer; }
+
+    /* Calendar */
+    .cal-wrap { background: var(--bg-soft); border: 1px solid var(--card-border); border-radius: 14px; padding: 14px; }
+    .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .cal-dow { text-align: center; font-size: 11px; color: var(--muted); padding: 4px 0; font-weight: 600; }
+    .cal-cell {
+      aspect-ratio: 1 / 1; min-height: 48px; padding: 6px;
+      background: var(--card); border: 1px solid var(--card-border); border-radius: 10px;
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px;
+      cursor: pointer; font-size: 11px; transition: background-color .15s, border-color .15s;
+    }
+    .cal-cell:hover { background: var(--accent-soft); border-color: var(--accent); }
+    .cal-cell.muted { opacity: 0.4; }
+    .cal-cell.today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .cal-cell.selected { background: var(--accent); color: #0a0e1a; }
+    .cal-cell .cal-num { font-weight: 700; }
+    .cal-cell .cal-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--accent); }
+    .cal-cell .cal-badge { font-size: 10px; background: var(--accent-soft); color: var(--accent); padding: 1px 5px; border-radius: 999px; font-weight: 700; }
+
+    /* Editing kanban + ring */
+    .ring-wrap { display: inline-flex; align-items: center; gap: 8px; }
+    .ring-svg { width: 44px; height: 44px; transform: rotate(-90deg); }
+    .ring-svg circle { fill: none; stroke-width: 5; }
+    .ring-svg .ring-bg { stroke: var(--bg-soft); }
+    .ring-svg .ring-fg { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset .6s ease; }
+    .ring-label { font-size: 11px; color: var(--muted); display: flex; flex-direction: column; line-height: 1.1; }
+    .ring-label strong { font-size: 13px; color: var(--text); }
+
+    .timeline-day { position: sticky; top: 0; z-index: 2; }
+
+    @media (max-width: 820px) {
+      .cal-cell { min-height: 40px; padding: 4px; }
+      .cal-cell .cal-badge { font-size: 9px; padding: 0 4px; }
+    }
   </style>
 </head>
 <body>
@@ -1248,8 +1323,75 @@
           <div id="bookings-board" aria-live="polite"></div>
         </div>
       </section><!-- @endregion:view-bookings -->
-      <!-- @region:view-shoots --><section data-view="shoots" hidden></section><!-- @endregion:view-shoots -->
-      <!-- @region:view-editing --><section data-view="editing" hidden></section><!-- @endregion:view-editing -->
+      <!-- @region:view-shoots --><section data-view="shoots" hidden>
+        <div class="module-shell" id="shoots-shell">
+          <div class="module-header">
+            <div class="module-title">
+              <h1>Shoot Mission Board</h1>
+              <span class="module-count" id="shoots-count">0</span>
+            </div>
+            <div class="module-toolbar">
+              <input type="search" id="shoots-search" placeholder="Search client, location, type..." aria-label="Search shoots" autocomplete="off">
+              <div class="view-toggle" role="group" aria-label="Shoot view tabs">
+                <button type="button" data-sh-view="today" aria-pressed="true">Today</button>
+                <button type="button" data-sh-view="tomorrow" aria-pressed="false">Tomorrow</button>
+                <button type="button" data-sh-view="week" aria-pressed="false">This Week</button>
+                <button type="button" data-sh-view="calendar" aria-pressed="false">Calendar</button>
+                <button type="button" data-sh-view="timeline" aria-pressed="false">Timeline</button>
+              </div>
+              <button class="btn btn-primary" type="button" id="shoots-add-btn">+ Add Shoot</button>
+            </div>
+          </div>
+          <div class="chip-row" id="shoots-status-chips" role="tablist" aria-label="Filter by shoot status">
+            <button class="filter-chip" type="button" data-sh-status="All" aria-pressed="true">All</button>
+            <button class="filter-chip" type="button" data-sh-status="Scheduled" aria-pressed="false">Scheduled</button>
+            <button class="filter-chip" type="button" data-sh-status="Team Assigned" aria-pressed="false">Team Assigned</button>
+            <button class="filter-chip" type="button" data-sh-status="Equipment Packed" aria-pressed="false">Equipment Packed</button>
+            <button class="filter-chip" type="button" data-sh-status="On Location" aria-pressed="false">On Location</button>
+            <button class="filter-chip" type="button" data-sh-status="Shoot In Progress" aria-pressed="false">Shoot In Progress</button>
+            <button class="filter-chip" type="button" data-sh-status="Shoot Completed" aria-pressed="false">Shoot Completed</button>
+            <button class="filter-chip" type="button" data-sh-status="Files Backed Up" aria-pressed="false">Files Backed Up</button>
+            <button class="filter-chip" type="button" data-sh-status="Cancelled" aria-pressed="false">Cancelled</button>
+          </div>
+          <div id="shoots-board" aria-live="polite"></div>
+        </div>
+      </section><!-- @endregion:view-shoots -->
+      <!-- @region:view-editing --><section data-view="editing" hidden>
+        <div class="module-shell" id="editing-shell">
+          <div class="module-header">
+            <div class="module-title">
+              <h1>Editing Pipeline</h1>
+              <span class="module-count" id="editing-count">0</span>
+            </div>
+            <div class="module-toolbar">
+              <input type="search" id="editing-search" placeholder="Search client, project, editor..." aria-label="Search editing" autocomplete="off">
+              <div class="view-toggle" role="group" aria-label="Editing view mode">
+                <button type="button" data-ed-view="kanban" aria-pressed="true">Kanban</button>
+                <button type="button" data-ed-view="queue" aria-pressed="false">Queue</button>
+              </div>
+              <button class="btn btn-primary" type="button" id="editing-add-btn">+ Add Editing Task</button>
+            </div>
+          </div>
+          <div class="chip-row" id="editing-type-chips" role="tablist" aria-label="Filter by project type">
+            <button class="filter-chip" type="button" data-ed-type="All" aria-pressed="true">All Types</button>
+            <button class="filter-chip" type="button" data-ed-type="Photo Editing" aria-pressed="false">Photo Editing</button>
+            <button class="filter-chip" type="button" data-ed-type="Video Editing" aria-pressed="false">Video Editing</button>
+            <button class="filter-chip" type="button" data-ed-type="Album Design" aria-pressed="false">Album Design</button>
+            <button class="filter-chip" type="button" data-ed-type="Reel" aria-pressed="false">Reel</button>
+            <button class="filter-chip" type="button" data-ed-type="Teaser" aria-pressed="false">Teaser</button>
+            <button class="filter-chip" type="button" data-ed-type="Highlight Film" aria-pressed="false">Highlight Film</button>
+            <button class="filter-chip" type="button" data-ed-type="Full Film" aria-pressed="false">Full Film</button>
+          </div>
+          <div class="chip-row" id="editing-priority-chips" role="tablist" aria-label="Filter by priority">
+            <button class="filter-chip" type="button" data-ed-priority="All" aria-pressed="true">All Priorities</button>
+            <button class="filter-chip" type="button" data-ed-priority="Low" aria-pressed="false">Low</button>
+            <button class="filter-chip" type="button" data-ed-priority="Normal" aria-pressed="false">Normal</button>
+            <button class="filter-chip" type="button" data-ed-priority="High" aria-pressed="false">High</button>
+            <button class="filter-chip" type="button" data-ed-priority="Urgent" aria-pressed="false">Urgent</button>
+          </div>
+          <div id="editing-board" aria-live="polite"></div>
+        </div>
+      </section><!-- @endregion:view-editing -->
       <!-- @region:view-albums --><section data-view="albums" hidden></section><!-- @endregion:view-albums -->
       <!-- @region:view-delivery --><section data-view="delivery" hidden></section><!-- @endregion:view-delivery -->
       <!-- @region:view-payments --><section data-view="payments" hidden></section><!-- @endregion:view-payments -->
@@ -4282,6 +4424,1435 @@
       openPaymentForm(detail);
     });
     // @endregion:js-bookings
+
+    // @region:js-shoots
+    var SHOOT_STATUSES = ['Scheduled','Team Assigned','Equipment Packed','On Location','Shoot In Progress','Shoot Completed','Files Backed Up','Cancelled'];
+    var SHOOT_TYPES = ['Wedding','Engagement','Pre-wedding','Birthday','Baby shower','Corporate','Product shoot','Portfolio shoot'];
+    var EQUIPMENT_ITEMS = ['Camera body','Lens','Flash','Tripod','Drone','Memory card','Battery','Charger','Mic','Light stand','Backup drive'];
+    var SHOOT_STATUS_COLOR = {
+      'Scheduled': '#9aa3c7',
+      'Team Assigned': '#6ea8ff',
+      'Equipment Packed': '#3ec0ff',
+      'On Location': '#b388ff',
+      'Shoot In Progress': '#ffb450',
+      'Shoot Completed': '#50c88c',
+      'Files Backed Up': '#33d66f',
+      'Cancelled': '#ff5a6c'
+    };
+
+    var SHOOT_VIEW_DEFAULT = (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 820px)').matches) ? 'today' : 'today';
+    var Shoots = {};
+    Shoots.state = { search: '', status: 'All', view: SHOOT_VIEW_DEFAULT, selectedDay: '', monthOffset: 0 };
+
+    function defaultShoot() {
+      return {
+        id: Utils.uid('SH'),
+        bookingId: '',
+        clientId: '',
+        clientName: '',
+        shootType: '',
+        date: '',
+        time: '',
+        callTime: '',
+        location: '',
+        photographers: [],
+        videographers: [],
+        assistants: [],
+        equipment: EQUIPMENT_ITEMS.reduce(function (acc, k) { acc[k] = false; return acc; }, {}),
+        shotList: [],
+        status: 'Scheduled',
+        notes: ''
+      };
+    }
+
+    function normalizeShoot(sh) {
+      if (!sh) return null;
+      var copy = Object.assign({}, sh);
+      if (!copy.equipment || typeof copy.equipment !== 'object') copy.equipment = {};
+      EQUIPMENT_ITEMS.forEach(function (k) { if (typeof copy.equipment[k] !== 'boolean') copy.equipment[k] = !!copy.equipment[k]; });
+      if (!Array.isArray(copy.shotList)) copy.shotList = [];
+      if (!Array.isArray(copy.photographers)) copy.photographers = [];
+      if (!Array.isArray(copy.videographers)) copy.videographers = [];
+      if (!Array.isArray(copy.assistants)) copy.assistants = [];
+      if (!copy.status || SHOOT_STATUSES.indexOf(copy.status) === -1) copy.status = 'Scheduled';
+      return copy;
+    }
+
+    function findShoot(id) {
+      return (Store.get('studioos_shoots') || []).filter(function (s) { return s.id === id; })[0] || null;
+    }
+
+    function shootEquipmentCount(sh) {
+      var s = normalizeShoot(sh);
+      var done = EQUIPMENT_ITEMS.reduce(function (n, k) { return n + (s.equipment[k] ? 1 : 0); }, 0);
+      return { done: done, total: EQUIPMENT_ITEMS.length };
+    }
+
+    function shootDateTime(sh) {
+      if (!sh || !sh.date) return null;
+      var t = sh.time && /^\d{1,2}:\d{2}/.test(sh.time) ? sh.time : '00:00';
+      var iso = sh.date + 'T' + (t.length === 4 ? '0' + t : t);
+      var d = new Date(iso);
+      if (isNaN(d.getTime())) return null;
+      return d;
+    }
+
+    function shootCountdown(sh) {
+      var d = shootDateTime(sh);
+      if (!d) return { label: '\u2014', cls: '' };
+      var now = new Date();
+      var diffMs = d.getTime() - now.getTime();
+      var diffDays = Math.round(diffMs / 86400000);
+      if (diffMs < -3600000 && diffDays < 0) return { label: Math.abs(diffDays) + 'd ago', cls: 'past' };
+      var todayISO = Utils.todayISO();
+      var dISO = String(sh.date).slice(0, 10);
+      if (dISO === todayISO) {
+        var hrs = Math.round(diffMs / 3600000);
+        if (Math.abs(hrs) < 2) {
+          var mins = Math.round(diffMs / 60000);
+          if (mins <= 0) return { label: 'now', cls: 'urgent' };
+          return { label: 'in ' + mins + 'm', cls: 'urgent' };
+        }
+        return { label: 'today ' + (sh.time || ''), cls: 'urgent' };
+      }
+      if (diffDays === 1) return { label: 'tomorrow ' + (sh.time || ''), cls: 'urgent' };
+      if (diffDays > 1 && diffDays <= 7) return { label: 'in ' + diffDays + 'd', cls: 'soon' };
+      if (diffDays < 0) return { label: Math.abs(diffDays) + 'd ago', cls: 'past' };
+      return { label: 'in ' + diffDays + 'd', cls: '' };
+    }
+
+    function shootWhatsappMessage(sh) {
+      var settings = Store.get('studioos_settings') || {};
+      var studio = (settings.studio && settings.studio.name) || 'Studio';
+      var c = findClient(sh.clientId);
+      var name = (c && c.name) || sh.clientName || 'there';
+      var loc = sh.location || 'the venue';
+      var when = (sh.time ? 'at ' + sh.time : (sh.date ? 'on ' + Utils.formatDate(sh.date) : 'soon'));
+      return 'Hi ' + name + ', our team is reaching ' + loc + ' for your ' +
+        (sh.shootType || 'shoot') + ' shoot ' + when + '. \u2014 ' + studio;
+    }
+
+    function ensureEditingForShoot(sh) {
+      if (!sh || !sh.bookingId) return;
+      var existing = (Store.get('studioos_editing') || []).filter(function (e) { return e.bookingId === sh.bookingId; });
+      if (existing.length) return null;
+      var b = findBooking(sh.bookingId);
+      var ed = {
+        id: Utils.uid('ED'),
+        bookingId: sh.bookingId,
+        clientId: sh.clientId || (b && b.clientId) || '',
+        clientName: sh.clientName || (b && b.clientName) || '',
+        projectType: 'Photo Editing',
+        editorId: '',
+        startDate: Utils.todayISO(),
+        dueDate: '',
+        totalPhotos: 0,
+        selectedPhotos: 0,
+        editedPhotos: 0,
+        videoDuration: '',
+        albumPages: 0,
+        pagesCompleted: 0,
+        videoStage: '',
+        status: 'Files Received',
+        priority: 'Normal',
+        notes: 'Auto-created from shoot ' + sh.id,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+      Store.patch('studioos_editing', function (list) {
+        list = Array.isArray(list) ? list.slice() : [];
+        list.push(ed);
+        return list;
+      });
+      logActivity('create', 'editing', ed.id, 'Auto-created editing task from shoot ' + sh.id);
+      return ed;
+    }
+
+    function shootChangeStatus(shootId, status) {
+      if (SHOOT_STATUSES.indexOf(status) === -1) return;
+      var sh = findShoot(shootId);
+      if (!sh || sh.status === status) return;
+      Store.patch('studioos_shoots', function (list) {
+        return (list || []).map(function (x) { return x.id === shootId ? Object.assign({}, x, { status: status, updatedAt: new Date().toISOString() }) : x; });
+      });
+      logActivity('status', 'shoot', shootId, 'Status \u2192 ' + status);
+      try { SoundEngine.beep('success'); } catch (e) {}
+      if (status === 'Shoot Completed') {
+        var fresh = findShoot(shootId);
+        var ed = ensureEditingForShoot(fresh);
+        if (ed) {
+          toast({ kind: 'success', title: 'Shoot wrapped \uD83C\uDFAC', body: 'Editing task ' + ed.id + ' queued.' });
+        } else {
+          toast({ kind: 'success', title: 'Shoot completed', body: shootId });
+        }
+      } else {
+        toast({ kind: 'success', title: 'Status \u2192 ' + status });
+      }
+    }
+
+    function openShootForm(existing, prefill) {
+      var isEdit = !!existing;
+      var sh = existing ? Object.assign(defaultShoot(), normalizeShoot(existing)) : Object.assign(defaultShoot(), prefill || {});
+      var bookings = (Store.get('studioos_bookings') || []).filter(function (b) { return b.status !== 'Cancelled'; });
+      var clients = Store.get('studioos_clients') || [];
+      var team = Store.get('studioos_team') || [];
+
+      function teamPills(field, members) {
+        if (!members.length) return '<span class="client-meta">No team members.</span>';
+        return members.map(function (m) {
+          var checked = (sh[field] || []).indexOf(m.id) !== -1;
+          return '<label class="checkbox-pill ' + (checked ? 'checked' : '') + '">' +
+            '<input type="checkbox" data-team-field="' + field + '" value="' + Utils.escapeHTML(m.id) + '"' + (checked ? ' checked' : '') + '> ' +
+            Utils.escapeHTML(m.name || m.id) + ' <span class="client-meta" style="font-size:10px">\u00b7 ' + Utils.escapeHTML(m.role || '') + '</span></label>';
+        }).join('');
+      }
+      var photographerTeam = team.filter(function (t) { return /photo/i.test(t.role || ''); });
+      var videographerTeam = team.filter(function (t) { return /video|cinema|drone/i.test(t.role || ''); });
+      var assistantTeam = team.filter(function (t) { return /assist|coordinator|second/i.test(t.role || '') || !/photo|video|edit|cinema|drone/i.test(t.role || ''); });
+
+      var equipmentChips = EQUIPMENT_ITEMS.map(function (k) {
+        var checked = !!sh.equipment[k];
+        return '<label class="checkbox-pill ' + (checked ? 'checked' : '') + '">' +
+          '<input type="checkbox" data-equip="' + Utils.escapeHTML(k) + '"' + (checked ? ' checked' : '') + '> ' +
+          Utils.escapeHTML(k) + '</label>';
+      }).join('');
+
+      var shotListText = (sh.shotList || []).map(function (it) { return it && it.text ? it.text : ''; }).filter(Boolean).join('\n');
+
+      var content = document.createElement('div');
+      content.innerHTML =
+        '<h3>' + (isEdit ? 'Edit Shoot' : 'Add Shoot') + '</h3>' +
+        '<form id="shoot-form" autocomplete="off" novalidate>' +
+        '<div class="form-grid">' +
+          '<div class="field"><label>Shoot ID</label><input type="text" value="' + Utils.escapeHTML(sh.id) + '" readonly></div>' +
+          '<div class="field"><label>Booking</label>' +
+            '<div class="combobox" data-role="booking-cb">' +
+              '<input type="text" data-role="booking-input" placeholder="Search booking..." value="' + Utils.escapeHTML((function () { var b = findBooking(sh.bookingId); return b ? (b.id + ' \u00b7 ' + (b.clientName || '') + ' \u00b7 ' + (b.eventType || b.kind || '')) : ''; })()) + '">' +
+            '</div>' +
+            '<input type="hidden" name="bookingId" value="' + Utils.escapeHTML(sh.bookingId || '') + '">' +
+          '</div>' +
+          '<div class="field"><label>Client *</label>' +
+            '<select name="clientId">' +
+              '<option value="">Select or pick from booking...</option>' +
+              clients.map(function (c) { return '<option value="' + Utils.escapeHTML(c.id) + '"' + (sh.clientId === c.id ? ' selected' : '') + '>' + Utils.escapeHTML(c.name || c.id) + '</option>'; }).join('') +
+            '</select>' +
+          '</div>' +
+          '<div class="field"><label>Client name (override)</label><input type="text" name="clientName" value="' + Utils.escapeHTML(sh.clientName || '') + '"></div>' +
+          '<div class="field"><label>Shoot Type</label><select name="shootType">' +
+            '<option value="">Select...</option>' +
+            SHOOT_TYPES.map(function (t) { return '<option' + (sh.shootType === t ? ' selected' : '') + '>' + Utils.escapeHTML(t) + '</option>'; }).join('') +
+          '</select></div>' +
+          '<div class="field"><label>Date *</label><input type="date" name="date" value="' + Utils.escapeHTML(sh.date || '') + '" required></div>' +
+          '<div class="field"><label>Time *</label><input type="time" name="time" value="' + Utils.escapeHTML(sh.time || '') + '" required></div>' +
+          '<div class="field"><label>Call Time</label><input type="time" name="callTime" value="' + Utils.escapeHTML(sh.callTime || '') + '"></div>' +
+          '<div class="field full"><label>Location</label><input type="text" name="location" value="' + Utils.escapeHTML(sh.location || '') + '" placeholder="Address or venue"></div>' +
+          '<div class="field full"><label>Photographer</label><div class="checkbox-row">' + teamPills('photographers', photographerTeam) + '</div></div>' +
+          '<div class="field full"><label>Videographer</label><div class="checkbox-row">' + teamPills('videographers', videographerTeam) + '</div></div>' +
+          '<div class="field full"><label>Assistant</label><div class="checkbox-row">' + teamPills('assistants', assistantTeam) + '</div></div>' +
+          '<div class="field full"><label>Equipment Checklist</label><div class="checkbox-row" data-role="equipment">' + equipmentChips + '</div></div>' +
+          '<div class="field full"><label>Shot List (one per line)</label><textarea name="shotList" rows="4" placeholder="Bridal portrait\nFamily group\nCouple sunset">' + Utils.escapeHTML(shotListText) + '</textarea></div>' +
+          '<div class="field"><label>Status</label><select name="status">' +
+            SHOOT_STATUSES.map(function (s) { return '<option' + (sh.status === s ? ' selected' : '') + '>' + Utils.escapeHTML(s) + '</option>'; }).join('') +
+          '</select></div>' +
+          '<div class="field full"><label>Notes</label><textarea name="notes" rows="2">' + Utils.escapeHTML(sh.notes || '') + '</textarea></div>' +
+        '</div>' +
+        '<div class="modal-actions">' +
+          (isEdit ? '<button type="button" class="btn btn-danger" data-act="delete">Delete</button>' : '') +
+          '<button type="button" class="btn btn-ghost" data-act="cancel">Cancel</button>' +
+          '<button type="submit" class="btn btn-primary">Save</button>' +
+        '</div>' +
+        '</form>';
+      var ctrl = openFormModal(content);
+      var form = content.querySelector('#shoot-form');
+
+      // Booking combobox
+      var cb = content.querySelector('[data-role="booking-cb"]');
+      var cbInput = cb.querySelector('[data-role="booking-input"]');
+      var cbHidden = form.querySelector('input[name="bookingId"]');
+      var cbList = null;
+      function showBookingList(filter) {
+        if (cbList) { cbList.remove(); cbList = null; }
+        var q = String(filter || '').toLowerCase();
+        var matches = bookings.filter(function (b) {
+          if (!q) return true;
+          var hay = [b.id, b.clientName, b.eventType, b.kind, b.venue].join(' ').toLowerCase();
+          return hay.indexOf(q) !== -1;
+        }).slice(0, 8);
+        cbList = document.createElement('div');
+        cbList.className = 'combobox-list';
+        if (!matches.length) {
+          cbList.innerHTML = '<div class="combobox-empty">No bookings found</div>';
+        } else {
+          cbList.innerHTML = matches.map(function (b) {
+            return '<div class="combobox-item" data-cb-id="' + Utils.escapeHTML(b.id) + '">' + Utils.escapeHTML(b.id + ' \u00b7 ' + (b.clientName || '\u2014') + ' \u00b7 ' + (b.eventType || b.kind || '')) + '</div>';
+          }).join('');
+        }
+        cb.appendChild(cbList);
+        cbList.addEventListener('mousedown', function (ev) {
+          var pick = ev.target.closest('[data-cb-id]');
+          if (!pick) return;
+          var b = findBooking(pick.dataset.cbId);
+          if (b) {
+            cbInput.value = b.id + ' \u00b7 ' + (b.clientName || '') + ' \u00b7 ' + (b.eventType || b.kind || '');
+            cbHidden.value = b.id;
+            // auto-fill client / event / date
+            var clSel = form.querySelector('select[name="clientId"]');
+            if (clSel && b.clientId) clSel.value = b.clientId;
+            var clNameInp = form.querySelector('input[name="clientName"]');
+            if (clNameInp && !clNameInp.value) clNameInp.value = b.clientName || '';
+            var typeSel = form.querySelector('select[name="shootType"]');
+            if (typeSel && (b.eventType || b.kind)) {
+              var t = b.eventType || b.kind;
+              if (SHOOT_TYPES.indexOf(t) !== -1) typeSel.value = t;
+            }
+            var dateInp = form.querySelector('input[name="date"]');
+            if (dateInp && !dateInp.value && (b.eventDate || b.date)) dateInp.value = (b.eventDate || b.date).slice(0, 10);
+            var timeInp = form.querySelector('input[name="time"]');
+            if (timeInp && !timeInp.value && b.eventTime) timeInp.value = b.eventTime;
+            var locInp = form.querySelector('input[name="location"]');
+            if (locInp && !locInp.value && b.venue) locInp.value = b.venue;
+            cbList.remove(); cbList = null;
+          }
+        });
+      }
+      cbInput.addEventListener('focus', function () { showBookingList(cbInput.value); });
+      cbInput.addEventListener('input', function () { cbHidden.value = ''; showBookingList(cbInput.value); });
+      cbInput.addEventListener('blur', function () { setTimeout(function () { if (cbList) { cbList.remove(); cbList = null; } }, 150); });
+
+      // visual sync for checkbox pills
+      content.querySelectorAll('input[data-team-field], input[data-equip]').forEach(function (cbox) {
+        cbox.addEventListener('change', function () {
+          var lbl = cbox.closest('.checkbox-pill');
+          if (cbox.checked) lbl.classList.add('checked'); else lbl.classList.remove('checked');
+        });
+      });
+
+      content.querySelector('[data-act="cancel"]').addEventListener('click', ctrl.close);
+      var del = content.querySelector('[data-act="delete"]');
+      if (del) {
+        del.addEventListener('click', function () {
+          Utils.confirmDialog('Delete this shoot?').then(function (yes) {
+            if (!yes) return;
+            Store.patch('studioos_shoots', function (list) { return (list || []).filter(function (x) { return x.id !== sh.id; }); });
+            logActivity('delete', 'shoot', sh.id, 'Deleted shoot ' + sh.id);
+            try { SoundEngine.beep('alert'); } catch (e) {}
+            toast({ kind: 'success', title: 'Shoot deleted' });
+            ctrl.close();
+          });
+        });
+      }
+
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var fd = new FormData(form);
+        var clientId = String(fd.get('clientId') || '').trim();
+        var clientName = String(fd.get('clientName') || '').trim();
+        var date = String(fd.get('date') || '').trim();
+        var time = String(fd.get('time') || '').trim();
+        if (!clientId && !clientName) {
+          var bId = String(fd.get('bookingId') || '');
+          var bb = findBooking(bId);
+          if (bb && bb.clientId) clientId = bb.clientId;
+          else if (bb && bb.clientName) clientName = bb.clientName;
+        }
+        if (!clientId && !clientName) { toast({ kind: 'error', title: 'Client required' }); return; }
+        if (!date) { toast({ kind: 'error', title: 'Date required' }); return; }
+        if (!time) { toast({ kind: 'error', title: 'Time required' }); return; }
+        var assigned = { photographers: [], videographers: [], assistants: [] };
+        content.querySelectorAll('input[data-team-field]:checked').forEach(function (i) {
+          assigned[i.dataset.teamField].push(i.value);
+        });
+        var equipment = {};
+        EQUIPMENT_ITEMS.forEach(function (k) {
+          var box = content.querySelector('input[data-equip="' + k.replace(/"/g, '\\"') + '"]');
+          equipment[k] = !!(box && box.checked);
+        });
+        var rawShots = String(fd.get('shotList') || '').split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+        var existingShots = (sh.shotList || []);
+        var shotList = rawShots.map(function (text) {
+          var prior = existingShots.filter(function (x) { return x && x.text === text; })[0];
+          return { text: text, done: !!(prior && prior.done) };
+        });
+        var saved = Object.assign({}, sh, {
+          bookingId: String(fd.get('bookingId') || sh.bookingId || ''),
+          clientId: clientId,
+          clientName: clientName || (findClient(clientId) ? findClient(clientId).name : ''),
+          shootType: String(fd.get('shootType') || ''),
+          date: date,
+          time: time,
+          callTime: String(fd.get('callTime') || ''),
+          location: String(fd.get('location') || ''),
+          photographers: assigned.photographers,
+          videographers: assigned.videographers,
+          assistants: assigned.assistants,
+          equipment: equipment,
+          shotList: shotList,
+          status: String(fd.get('status') || 'Scheduled'),
+          notes: String(fd.get('notes') || ''),
+          updatedAt: new Date().toISOString()
+        });
+        if (!isEdit) saved.createdAt = saved.updatedAt;
+        Store.patch('studioos_shoots', function (list) {
+          list = Array.isArray(list) ? list.slice() : [];
+          var idx = -1;
+          for (var i = 0; i < list.length; i++) if (list[i].id === saved.id) { idx = i; break; }
+          if (idx === -1) list.push(saved); else list[idx] = saved;
+          return list;
+        });
+        logActivity(isEdit ? 'update' : 'create', 'shoot', saved.id, (isEdit ? 'Updated' : 'Created') + ' shoot ' + saved.id);
+        toast({ kind: 'success', title: 'Saved \u2713', body: 'Shoot ' + saved.id });
+        try { SoundEngine.beep('save'); } catch (e) {}
+        ctrl.close();
+      });
+      return ctrl;
+    }
+
+    Shoots.filter = function (list) {
+      var q = String(Shoots.state.search || '').toLowerCase().trim();
+      var status = Shoots.state.status;
+      return (list || []).map(normalizeShoot).filter(function (s) {
+        if (!s) return false;
+        if (status && status !== 'All' && s.status !== status) return false;
+        if (!q) return true;
+        var c = findClient(s.clientId);
+        var hay = [s.id, s.clientName, c && c.name, s.location, s.shootType, s.notes].join(' ').toLowerCase();
+        return hay.indexOf(q) !== -1;
+      });
+    };
+
+    function buildShootCard(s) {
+      var c = findClient(s.clientId);
+      var cd = shootCountdown(s);
+      var equip = shootEquipmentCount(s);
+      var equipPct = Math.round((equip.done / equip.total) * 100);
+      var assigned = [].concat(s.photographers || [], s.videographers || [], s.assistants || []);
+      // legacy demo data may have crew strings
+      var legacyCrew = Array.isArray(s.crew) ? s.crew : [];
+      var teamHTML = assigned.slice(0, 4).map(function (id) { return teamAvatarHTML(findTeam(id) || { id: id, name: id }); }).join('');
+      if (!teamHTML && legacyCrew.length) {
+        teamHTML = legacyCrew.slice(0, 4).map(function (n) { return teamAvatarHTML({ name: n }); }).join('');
+      }
+      var loc = s.location || (s.venue || '');
+      var mapsURL = loc ? 'https://maps.google.com/?q=' + encodeURIComponent(loc) : '';
+      var card = document.createElement('div');
+      card.className = 'shoot-card';
+      card.dataset.shootId = s.id;
+      card.innerHTML =
+        '<div class="row" style="gap:8px;align-items:center">' +
+          clientAvatarHTML(c) +
+          '<div style="flex:1;min-width:0">' +
+            '<div class="client-name" style="font-size:13px">' + Utils.escapeHTML((c && c.name) || s.clientName || 'Unknown') + '</div>' +
+            '<div class="client-meta">' + Utils.escapeHTML(s.shootType || s.kind || 'Shoot') + (s.id ? ' \u00b7 ' + Utils.escapeHTML(s.id) : '') + '</div>' +
+          '</div>' +
+          '<span class="time-chip" title="Countdown">' + Utils.escapeHTML((s.time || '') + ' ' + cd.label).trim() + '</span>' +
+        '</div>' +
+        '<div class="row" style="gap:6px;flex-wrap:wrap">' +
+          (s.shootType ? '<span class="type-badge">' + Utils.escapeHTML(s.shootType) + '</span>' : '') +
+          '<span class="stat-pill" style="font-size:11px">' + Utils.escapeHTML(s.status) + '</span>' +
+          (s.date ? '<span class="countdown-chip ' + Utils.escapeHTML(cd.cls) + '">' + Utils.escapeHTML(Utils.formatDate(s.date)) + '</span>' : '') +
+        '</div>' +
+        (loc ?
+          '<div class="row" style="gap:6px;align-items:center;font-size:12px;color:var(--muted)">' +
+            '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">\uD83D\uDCCD ' + Utils.escapeHTML(loc) + '</span>' +
+            (mapsURL ? '<a class="map-link" href="' + Utils.escapeHTML(mapsURL) + '" target="_blank" rel="noopener" data-sh-act="maps">Open in Maps</a>' : '') +
+          '</div>'
+          : '') +
+        (teamHTML ? '<div class="team-stack" aria-label="Assigned team">' + teamHTML + '</div>' : '') +
+        '<div class="equip-bar" title="' + equip.done + ' of ' + equip.total + ' equipment ready">' +
+          '<span>Gear</span>' +
+          '<div class="bar"><span style="width:' + equipPct + '%"></span></div>' +
+          '<span>' + equip.done + '/' + equip.total + '</span>' +
+        '</div>' +
+        '<div class="quick-btns">' +
+          '<button class="icon-btn wa" type="button" data-sh-act="wa" title="WhatsApp client">WA Client</button>' +
+          '<button class="icon-btn" type="button" data-sh-act="call" title="Call team">\uD83D\uDCDE Team</button>' +
+          '<button class="icon-btn" type="button" data-sh-act="onloc" title="Mark on location">On Location</button>' +
+          '<button class="icon-btn" type="button" data-sh-act="done" title="Mark shoot done">Mark Done</button>' +
+          '<button class="icon-btn" type="button" data-sh-act="note" title="Add note">+ Note</button>' +
+        '</div>' +
+        '<select class="icon-btn" data-sh-move aria-label="Move to status" style="font-size:11px">' +
+          SHOOT_STATUSES.map(function (st) { return '<option' + (s.status === st ? ' selected' : '') + '>' + st + '</option>'; }).join('') +
+        '</select>';
+      return card;
+    }
+
+    function renderShootList(host, rows) {
+      if (!rows.length) {
+        var empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.innerHTML = '<div class="empty-emoji">\uD83C\uDFAC</div><h3>No shoots in this view</h3><p>Add a shoot or pick a different tab.</p>' +
+          '<button class="btn btn-primary" type="button" data-empty-act="add-shoot">+ Add Shoot</button>';
+        host.appendChild(empty);
+        var btn = empty.querySelector('[data-empty-act="add-shoot"]');
+        if (btn) btn.addEventListener('click', function () { openShootForm(null); });
+        return;
+      }
+      var wrap = document.createElement('div');
+      wrap.className = 'client-grid';
+      wrap.style.display = 'grid';
+      wrap.style.gridTemplateColumns = 'repeat(auto-fill, minmax(280px, 1fr))';
+      wrap.style.gap = '10px';
+      rows.forEach(function (s) { wrap.appendChild(buildShootCard(s)); });
+      host.appendChild(wrap);
+    }
+
+    function renderShootTimeline(host, rows) {
+      var sorted = rows.slice().sort(function (a, b) {
+        var ad = (a.date || '0000') + 'T' + (a.time || '00:00');
+        var bd = (b.date || '0000') + 'T' + (b.time || '00:00');
+        return ad < bd ? -1 : 1;
+      });
+      var wrap = document.createElement('div');
+      wrap.className = 'timeline-list';
+      var last = '';
+      var todayISO = Utils.todayISO();
+      sorted.forEach(function (s) {
+        var day = s.date || '0000-00-00';
+        if (day !== last) {
+          last = day;
+          var hdr = document.createElement('div');
+          hdr.className = 'timeline-day' + (day === todayISO ? ' today' : '');
+          hdr.textContent = Utils.formatDate(day) + (day === todayISO ? ' \u2014 Today' : '');
+          wrap.appendChild(hdr);
+        }
+        wrap.appendChild(buildShootCard(s));
+      });
+      host.appendChild(wrap);
+      if (!sorted.length) {
+        var msg = document.createElement('div');
+        msg.className = 'empty-state';
+        msg.innerHTML = '<div class="empty-emoji">\uD83D\uDCC5</div><h3>Nothing scheduled</h3>';
+        host.appendChild(msg);
+      }
+    }
+
+    function renderShootCalendar(host, rows) {
+      var wrap = document.createElement('div');
+      wrap.className = 'cal-wrap';
+      var ref = new Date();
+      ref.setDate(1);
+      ref.setMonth(ref.getMonth() + (Shoots.state.monthOffset || 0));
+      var year = ref.getFullYear();
+      var month = ref.getMonth();
+      var monthLabel = ref.toLocaleDateString(undefined, { year: 'numeric', month: 'long' });
+      var firstDow = new Date(year, month, 1).getDay();
+      var daysInMonth = new Date(year, month + 1, 0).getDate();
+      var prevDays = new Date(year, month, 0).getDate();
+      var todayISO = Utils.todayISO();
+
+      // Group shoots by date
+      var byDate = {};
+      rows.forEach(function (s) {
+        var d = (s.date || '').slice(0, 10);
+        if (!d) return;
+        if (!byDate[d]) byDate[d] = [];
+        byDate[d].push(s);
+      });
+
+      wrap.innerHTML =
+        '<div class="cal-head">' +
+          '<button class="btn btn-ghost" type="button" data-cal-nav="-1" aria-label="Previous month">\u2190</button>' +
+          '<strong>' + Utils.escapeHTML(monthLabel) + '</strong>' +
+          '<button class="btn btn-ghost" type="button" data-cal-nav="1" aria-label="Next month">\u2192</button>' +
+        '</div>' +
+        '<div class="cal-grid" data-cal-dows>' +
+          ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(function (d) { return '<div class="cal-dow">' + d + '</div>'; }).join('') +
+        '</div>' +
+        '<div class="cal-grid" data-cal-cells></div>';
+
+      var cells = wrap.querySelector('[data-cal-cells]');
+      var sel = Shoots.state.selectedDay || '';
+      // leading days from prev month
+      for (var i = firstDow; i > 0; i--) {
+        var n = prevDays - i + 1;
+        var d = new Date(year, month - 1, n);
+        var iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        cells.appendChild(buildCalCell(iso, n, true, todayISO, sel, byDate));
+      }
+      for (var dnum = 1; dnum <= daysInMonth; dnum++) {
+        var iso2 = year + '-' + String(month + 1).padStart(2, '0') + '-' + String(dnum).padStart(2, '0');
+        cells.appendChild(buildCalCell(iso2, dnum, false, todayISO, sel, byDate));
+      }
+      // trailing days
+      var totalCells = firstDow + daysInMonth;
+      var trailing = (totalCells % 7 === 0) ? 0 : (7 - (totalCells % 7));
+      // ensure 6 rows for consistent height
+      var rowsRendered = Math.ceil(totalCells / 7);
+      var trailing2 = trailing + (rowsRendered < 6 ? 7 : 0);
+      for (var t = 1; t <= trailing2; t++) {
+        var dx = new Date(year, month + 1, t);
+        var iso3 = dx.getFullYear() + '-' + String(dx.getMonth() + 1).padStart(2, '0') + '-' + String(dx.getDate()).padStart(2, '0');
+        cells.appendChild(buildCalCell(iso3, t, true, todayISO, sel, byDate));
+      }
+
+      host.appendChild(wrap);
+
+      // Sub-list of selected day shoots
+      if (sel && byDate[sel] && byDate[sel].length) {
+        var sub = document.createElement('div');
+        sub.style.marginTop = '14px';
+        var subHdr = document.createElement('div');
+        subHdr.className = 'timeline-day today';
+        subHdr.textContent = Utils.formatDate(sel) + ' \u00b7 ' + byDate[sel].length + ' shoot(s)';
+        sub.appendChild(subHdr);
+        byDate[sel].forEach(function (s) { sub.appendChild(buildShootCard(s)); });
+        host.appendChild(sub);
+      }
+
+      wrap.addEventListener('click', function (ev) {
+        var nav = ev.target.closest('[data-cal-nav]');
+        if (nav) {
+          Shoots.state.monthOffset = (Shoots.state.monthOffset || 0) + Number(nav.dataset.calNav);
+          Shoots.render();
+          return;
+        }
+        var cell = ev.target.closest('[data-cal-iso]');
+        if (cell) {
+          Shoots.state.selectedDay = (Shoots.state.selectedDay === cell.dataset.calIso) ? '' : cell.dataset.calIso;
+          Shoots.render();
+        }
+      });
+    }
+
+    function buildCalCell(iso, num, muted, todayISO, sel, byDate) {
+      var cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'cal-cell' + (muted ? ' muted' : '') + (iso === todayISO ? ' today' : '') + (iso === sel ? ' selected' : '');
+      cell.dataset.calIso = iso;
+      var has = byDate[iso] || [];
+      var badge = has.length > 1 ? '<span class="cal-badge">' + has.length + '</span>'
+        : (has.length === 1 ? '<span class="cal-dot"></span>' : '');
+      cell.innerHTML = '<span class="cal-num">' + num + '</span>' + badge;
+      return cell;
+    }
+
+    Shoots.render = function () {
+      var sec = document.querySelector('section[data-view="shoots"]');
+      if (!sec) return;
+      var board = sec.querySelector('#shoots-board');
+      var countEl = sec.querySelector('#shoots-count');
+      if (!board) return;
+      var all = (Store.get('studioos_shoots') || []).map(normalizeShoot).filter(Boolean);
+      var visible = Shoots.filter(all);
+      board.innerHTML = '';
+
+      // Sub-filter by view tab
+      var view = Shoots.state.view;
+      var rows = visible.slice();
+      var todayISO = Utils.todayISO();
+      var tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+      var tomorrowISO = tomorrow.getFullYear() + '-' + String(tomorrow.getMonth() + 1).padStart(2, '0') + '-' + String(tomorrow.getDate()).padStart(2, '0');
+      var weekStart = new Date(); var weekEnd = new Date(); weekEnd.setDate(weekEnd.getDate() + 7);
+      var weekStartISO = todayISO;
+      var weekEndISO = weekEnd.getFullYear() + '-' + String(weekEnd.getMonth() + 1).padStart(2, '0') + '-' + String(weekEnd.getDate()).padStart(2, '0');
+
+      if (view === 'today') rows = rows.filter(function (s) { return (s.date || '').slice(0, 10) === todayISO; });
+      else if (view === 'tomorrow') rows = rows.filter(function (s) { return (s.date || '').slice(0, 10) === tomorrowISO; });
+      else if (view === 'week') rows = rows.filter(function (s) {
+        var d = (s.date || '').slice(0, 10);
+        return d >= weekStartISO && d <= weekEndISO;
+      });
+
+      if (countEl) countEl.textContent = String(rows.length);
+
+      if (!all.length) {
+        var empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.innerHTML = '<div class="empty-emoji">\uD83C\uDFAC</div><h3>No shoots yet</h3><p>Schedule your first shoot to get started.</p>' +
+          '<button class="btn btn-primary" type="button" data-empty-act="add-shoot">+ Add Shoot</button>';
+        board.appendChild(empty);
+        var btn = empty.querySelector('[data-empty-act="add-shoot"]');
+        if (btn) btn.addEventListener('click', function () { openShootForm(null); });
+        return;
+      }
+
+      if (view === 'calendar') {
+        renderShootCalendar(board, visible);
+      } else if (view === 'timeline') {
+        renderShootTimeline(board, visible);
+      } else {
+        rows.sort(function (a, b) {
+          var ad = (a.date || '') + 'T' + (a.time || '00:00');
+          var bd = (b.date || '') + 'T' + (b.time || '00:00');
+          return ad < bd ? -1 : 1;
+        });
+        renderShootList(board, rows);
+      }
+    };
+
+    function callTeamPopover(anchor, sh) {
+      var members = [].concat(sh.photographers || [], sh.videographers || [], sh.assistants || [])
+        .map(function (id) { return findTeam(id); }).filter(Boolean);
+      if (!members.length) {
+        toast({ kind: 'info', title: 'No team assigned', body: 'Edit the shoot to add team members.' });
+        return;
+      }
+      // close any prior
+      var prior = document.querySelector('.team-call-pop');
+      if (prior) prior.remove();
+      var pop = document.createElement('div');
+      pop.className = 'team-call-pop combobox-list';
+      pop.style.position = 'fixed';
+      var rect = anchor.getBoundingClientRect();
+      pop.style.left = Math.max(8, rect.left) + 'px';
+      pop.style.top = (rect.bottom + 6) + 'px';
+      pop.style.width = '220px';
+      pop.style.zIndex = '999';
+      pop.innerHTML = members.map(function (m) {
+        var ph = (m.phone || '').replace(/[^0-9+]/g, '');
+        return '<a class="combobox-item" href="tel:' + Utils.escapeHTML(ph) + '" style="display:block;text-decoration:none;color:inherit">' +
+          '<strong>' + Utils.escapeHTML(m.name || m.id) + '</strong>' +
+          '<div class="client-meta" style="font-size:11px">' + Utils.escapeHTML(m.role || '') + ' \u00b7 ' + Utils.escapeHTML(m.phone || '') + '</div>' +
+          '</a>';
+      }).join('');
+      document.body.appendChild(pop);
+      setTimeout(function () {
+        document.addEventListener('click', function close(e) {
+          if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', close); }
+        });
+      }, 50);
+    }
+
+    function shootAddNote(shootId) {
+      var sh = findShoot(shootId);
+      if (!sh) return;
+      var note = window.prompt('Add note for shoot ' + shootId, '');
+      if (note == null) return;
+      var trimmed = String(note).trim();
+      if (!trimmed) return;
+      var stamp = new Date().toLocaleString();
+      var combined = (sh.notes ? sh.notes + '\n' : '') + '[' + stamp + '] ' + trimmed;
+      Store.patch('studioos_shoots', function (list) {
+        return (list || []).map(function (x) { return x.id === shootId ? Object.assign({}, x, { notes: combined, updatedAt: new Date().toISOString() }) : x; });
+      });
+      logActivity('note', 'shoot', shootId, 'Note added');
+      toast({ kind: 'success', title: 'Note added' });
+    }
+
+    Shoots.bind = function () {
+      if (Shoots._bound) return;
+      Shoots._bound = true;
+      var sec = document.querySelector('section[data-view="shoots"]');
+      if (!sec) return;
+      var search = sec.querySelector('#shoots-search');
+      if (search) {
+        search.addEventListener('input', Utils.debounce(function () {
+          Shoots.state.search = search.value || '';
+          Shoots.render();
+        }, 250));
+      }
+      sec.querySelectorAll('[data-sh-status]').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          Shoots.state.status = chip.dataset.shStatus;
+          sec.querySelectorAll('[data-sh-status]').forEach(function (c) { c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
+          Shoots.render();
+        });
+      });
+      sec.querySelectorAll('[data-sh-view]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          Shoots.state.view = btn.dataset.shView;
+          if (btn.dataset.shView !== 'calendar') Shoots.state.selectedDay = '';
+          sec.querySelectorAll('[data-sh-view]').forEach(function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+          Shoots.render();
+        });
+      });
+      var addBtn = sec.querySelector('#shoots-add-btn');
+      if (addBtn) addBtn.addEventListener('click', function () { openShootForm(null); });
+
+      sec.addEventListener('click', function (ev) {
+        var act = ev.target.closest('[data-sh-act]');
+        var card = ev.target.closest('.shoot-card');
+        if (act && card) {
+          var id = card.dataset.shootId;
+          var sh = findShoot(id);
+          if (!sh) return;
+          var name = act.dataset.shAct;
+          if (name === 'maps') return; // anchor handles itself
+          ev.stopPropagation();
+          if (name === 'wa') {
+            var c = findClient(sh.clientId);
+            window.open(Utils.whatsappLink((c && (c.whatsapp || c.phone)) || sh.phone, shootWhatsappMessage(sh)), '_blank', 'noopener');
+          } else if (name === 'call') {
+            callTeamPopover(act, sh);
+          } else if (name === 'onloc') {
+            shootChangeStatus(id, 'On Location');
+          } else if (name === 'done') {
+            shootChangeStatus(id, 'Shoot Completed');
+          } else if (name === 'note') {
+            shootAddNote(id);
+          }
+          return;
+        }
+        if (card && !ev.target.closest('select, a')) {
+          openShootForm(findShoot(card.dataset.shootId));
+        }
+      });
+      sec.addEventListener('change', function (ev) {
+        var sel = ev.target.closest('[data-sh-move]');
+        if (!sel) return;
+        var card = sel.closest('.shoot-card');
+        if (!card) return;
+        shootChangeStatus(card.dataset.shootId, sel.value);
+      });
+
+      ['studioos_shoots','studioos_clients','studioos_bookings','studioos_team'].forEach(function (k) {
+        Store.subscribe(k, Utils.debounce(function () {
+          if (Router.current === 'shoots') Shoots.render();
+        }, 250));
+      });
+    };
+
+    StudioOS.Shoots = Shoots;
+    StudioOS.openShootForm = openShootForm;
+
+    window.addEventListener('view:enter', function (ev) {
+      var view = ev.detail && ev.detail.view;
+      if (view === 'shoots') {
+        Shoots.bind();
+        Shoots.render();
+      }
+    });
+    window.addEventListener('fab:shoots', function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      openShootForm(null);
+    });
+    window.addEventListener('open:shoot-form', function (ev) {
+      var detail = (ev && ev.detail) || {};
+      openShootForm(detail.id ? findShoot(detail.id) : null, detail);
+    });
+    // @endregion:js-shoots
+
+    // @region:js-editing
+    var EDITING_STATUSES = ['Files Received','Culling','Client Selection Pending','Editing Started','Color Grading','Review','Changes Requested','Final Ready','Delivered'];
+    var EDITING_STATUS_COLOR = {
+      'Files Received': '#9aa3c7',
+      'Culling': '#6ea8ff',
+      'Client Selection Pending': '#b388ff',
+      'Editing Started': '#ffb450',
+      'Color Grading': '#ff9af0',
+      'Review': '#3ec0ff',
+      'Changes Requested': '#ff5a6c',
+      'Final Ready': '#50c88c',
+      'Delivered': '#33d66f'
+    };
+    var PROJECT_TYPES = ['Photo Editing','Video Editing','Album Design','Reel','Teaser','Highlight Film','Full Film'];
+    var VIDEO_PROJECT_TYPES = ['Video Editing','Reel','Teaser','Highlight Film','Full Film'];
+    var PROJECT_TYPE_ICON = {
+      'Photo Editing': '\uD83D\uDCF7',
+      'Video Editing': '\uD83C\uDFAC',
+      'Album Design': '\uD83D\uDCD6',
+      'Reel': '\uD83C\uDFAC',
+      'Teaser': '\uD83C\uDFAC',
+      'Highlight Film': '\uD83C\uDF9E\uFE0F',
+      'Full Film': '\uD83C\uDFA5'
+    };
+
+    var EDITING_VIEW_DEFAULT = (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 820px)').matches) ? 'queue' : 'kanban';
+    var Editing = {};
+    Editing.state = { search: '', projectType: 'All', priority: 'All', view: EDITING_VIEW_DEFAULT, collapsed: {} };
+
+    function defaultEditing() {
+      return {
+        id: Utils.uid('ED'),
+        bookingId: '',
+        clientId: '',
+        clientName: '',
+        projectType: 'Photo Editing',
+        editorId: '',
+        startDate: Utils.todayISO(),
+        dueDate: '',
+        totalPhotos: 0,
+        selectedPhotos: 0,
+        editedPhotos: 0,
+        videoDuration: '',
+        albumPages: 0,
+        pagesCompleted: 0,
+        videoStage: '',
+        status: 'Files Received',
+        priority: 'Normal',
+        notes: ''
+      };
+    }
+
+    function normalizeEditing(e) {
+      if (!e) return null;
+      var copy = Object.assign({}, e);
+      if (!copy.projectType || PROJECT_TYPES.indexOf(copy.projectType) === -1) copy.projectType = 'Photo Editing';
+      if (!copy.status || EDITING_STATUSES.indexOf(copy.status) === -1) copy.status = 'Files Received';
+      if (!copy.priority || PRIORITIES.indexOf(copy.priority) === -1) copy.priority = 'Normal';
+      copy.totalPhotos = Number(copy.totalPhotos || copy.count || 0) || 0;
+      copy.selectedPhotos = Number(copy.selectedPhotos || 0) || 0;
+      copy.editedPhotos = Number(copy.editedPhotos || 0) || 0;
+      copy.albumPages = Number(copy.albumPages || 0) || 0;
+      copy.pagesCompleted = Number(copy.pagesCompleted || 0) || 0;
+      if (!copy.dueDate && copy.due) copy.dueDate = copy.due;
+      return copy;
+    }
+
+    function findEditing(id) {
+      return (Store.get('studioos_editing') || []).filter(function (e) { return e.id === id; })[0] || null;
+    }
+
+    function editingProgressPct(e) {
+      e = normalizeEditing(e) || e;
+      if (!e) return 0;
+      if (e.projectType === 'Photo Editing') {
+        var t = Number(e.totalPhotos) || 0;
+        if (t <= 0) return 0;
+        return Math.max(0, Math.min(100, Math.round(((Number(e.editedPhotos) || 0) / t) * 100)));
+      }
+      if (e.projectType === 'Album Design') {
+        var ap = Number(e.albumPages) || 0;
+        if (ap <= 0) return 0;
+        return Math.max(0, Math.min(100, Math.round(((Number(e.pagesCompleted) || 0) / ap) * 100)));
+      }
+      // video types use stage
+      var stageMap = { 'Rough Cut': 33, 'Review': 66, 'Final': 100 };
+      if (e.videoStage && stageMap[e.videoStage] != null) return stageMap[e.videoStage];
+      // fallback to status-based
+      var idx = EDITING_STATUSES.indexOf(e.status);
+      if (idx === -1) return 0;
+      return Math.round((idx / (EDITING_STATUSES.length - 1)) * 100);
+    }
+
+    function editingProgressLabel(e) {
+      e = normalizeEditing(e) || e;
+      if (!e) return '';
+      if (e.projectType === 'Photo Editing') {
+        return (Number(e.editedPhotos) || 0) + '/' + (Number(e.totalPhotos) || 0);
+      }
+      if (e.projectType === 'Album Design') {
+        return (Number(e.pagesCompleted) || 0) + '/' + (Number(e.albumPages) || 0) + 'pg';
+      }
+      return e.videoStage || (Number(e.videoDuration) ? e.videoDuration : '\u2014');
+    }
+
+    function editingDueChip(e) {
+      var diff = dayDiff(e.dueDate || e.due);
+      if (diff === null) return { label: 'No due', cls: '' };
+      if (diff < 0) return { label: Math.abs(diff) + 'd overdue', cls: 'urgent' };
+      if (diff === 0) return { label: 'Due today', cls: 'urgent' };
+      if (diff === 1) return { label: 'Due tomorrow', cls: 'urgent' };
+      if (diff <= 3) return { label: 'in ' + diff + 'd', cls: 'soon' };
+      return { label: 'in ' + diff + 'd', cls: '' };
+    }
+
+    function ringSVG(pct, label) {
+      var r = 18, c = 2 * Math.PI * r;
+      var off = c * (1 - Math.max(0, Math.min(100, pct)) / 100);
+      return '<div class="ring-wrap">' +
+        '<svg class="ring-svg" viewBox="0 0 44 44" aria-hidden="true">' +
+          '<circle class="ring-bg" cx="22" cy="22" r="' + r + '"></circle>' +
+          '<circle class="ring-fg" cx="22" cy="22" r="' + r + '" stroke-dasharray="' + c.toFixed(2) + '" stroke-dashoffset="' + off.toFixed(2) + '"></circle>' +
+        '</svg>' +
+        '<div class="ring-label"><strong>' + Utils.escapeHTML(String(pct) + '%') + '</strong>' +
+          '<span>' + Utils.escapeHTML(label || '') + '</span></div>' +
+        '</div>';
+    }
+
+    function nextEditingStatus(current) {
+      if (current === 'Delivered') return null;
+      var idx = EDITING_STATUSES.indexOf(current);
+      if (idx === -1) return EDITING_STATUSES[0];
+      return EDITING_STATUSES[idx + 1] || null;
+    }
+
+    function ensureDeliveryForEditing(e) {
+      if (!e || !e.bookingId) return;
+      var existing = (Store.get('studioos_deliveries') || []).filter(function (d) { return d.bookingId === e.bookingId; });
+      if (existing.length) return null;
+      var dl = {
+        id: Utils.uid('DL'),
+        bookingId: e.bookingId,
+        clientId: e.clientId || '',
+        clientName: e.clientName || '',
+        channel: 'Online Gallery',
+        status: 'Pending',
+        date: Utils.todayISO(),
+        notes: 'Auto-created from editing ' + e.id,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+      Store.patch('studioos_deliveries', function (list) {
+        list = Array.isArray(list) ? list.slice() : [];
+        list.push(dl);
+        return list;
+      });
+      logActivity('create', 'delivery', dl.id, 'Auto-created delivery from editing ' + e.id);
+      return dl;
+    }
+
+    function markBookingDeliveredFromEditing(e) {
+      if (!e || !e.bookingId) return;
+      var b = findBooking(e.bookingId);
+      if (!b || b.status === 'Delivered') return;
+      Store.patch('studioos_bookings', function (list) {
+        return (list || []).map(function (x) { return x.id === e.bookingId ? Object.assign({}, x, { status: 'Delivered', updatedAt: new Date().toISOString() }) : x; });
+      });
+      logActivity('status', 'booking', e.bookingId, 'Status \u2192 Delivered (from editing)');
+    }
+
+    function editingChangeStatus(editingId, status) {
+      if (EDITING_STATUSES.indexOf(status) === -1) return;
+      var e = findEditing(editingId);
+      if (!e || e.status === status) return;
+      Store.patch('studioos_editing', function (list) {
+        return (list || []).map(function (x) { return x.id === editingId ? Object.assign({}, x, { status: status, updatedAt: new Date().toISOString() }) : x; });
+      });
+      logActivity('status', 'editing', editingId, 'Status \u2192 ' + status);
+      try { SoundEngine.beep('success'); } catch (e2) {}
+      var fresh = findEditing(editingId);
+      if (status === 'Final Ready') {
+        var dl = ensureDeliveryForEditing(fresh);
+        if (dl) toast({ kind: 'success', title: 'Final Ready \u2728', body: 'Delivery ' + dl.id + ' queued.' });
+        else toast({ kind: 'success', title: 'Status \u2192 ' + status });
+      } else if (status === 'Delivered') {
+        markBookingDeliveredFromEditing(fresh);
+        toast({ kind: 'success', title: '\uD83C\uDF89 Delivered!', body: 'Editing ' + editingId + ' delivered.' });
+        try { SoundEngine.beep('payment'); } catch (e2) {}
+      } else {
+        toast({ kind: 'success', title: 'Status \u2192 ' + status });
+      }
+    }
+
+    function editingMarkNext(editingId) {
+      var e = findEditing(editingId);
+      if (!e) return;
+      var nxt = nextEditingStatus(e.status || 'Files Received');
+      if (!nxt) {
+        toast({ kind: 'info', title: 'Already at final stage', body: e.status });
+        return;
+      }
+      editingChangeStatus(editingId, nxt);
+    }
+
+    function editingWhatsappMessage(e) {
+      var settings = Store.get('studioos_settings') || {};
+      var studio = (settings.studio && settings.studio.name) || 'Studio';
+      var c = findClient(e.clientId);
+      var name = (c && c.name) || e.clientName || 'there';
+      var pct = editingProgressPct(e);
+      var due = e.dueDate || e.due ? Utils.formatDate(e.dueDate || e.due) : 'TBD';
+      return 'Hi ' + name + ', your ' + (e.projectType || 'project') + ' is currently at ' +
+        (e.status || 'queued') + ' stage (' + pct + '% complete). Expected delivery: ' + due + '. \u2014 ' + studio;
+    }
+
+    function editingAddNote(editingId) {
+      var e = findEditing(editingId);
+      if (!e) return;
+      var note = window.prompt('Add note for editing ' + editingId, '');
+      if (note == null) return;
+      var trimmed = String(note).trim();
+      if (!trimmed) return;
+      var stamp = new Date().toLocaleString();
+      var combined = (e.notes ? e.notes + '\n' : '') + '[' + stamp + '] ' + trimmed;
+      Store.patch('studioos_editing', function (list) {
+        return (list || []).map(function (x) { return x.id === editingId ? Object.assign({}, x, { notes: combined, updatedAt: new Date().toISOString() }) : x; });
+      });
+      logActivity('note', 'editing', editingId, 'Note added');
+      toast({ kind: 'success', title: 'Note added' });
+    }
+
+    function openEditingForm(existing, prefill) {
+      var isEdit = !!existing;
+      var e = existing ? Object.assign(defaultEditing(), normalizeEditing(existing)) : Object.assign(defaultEditing(), prefill || {});
+      var bookings = (Store.get('studioos_bookings') || []).filter(function (b) { return b.status !== 'Cancelled'; });
+      var clients = Store.get('studioos_clients') || [];
+      var team = Store.get('studioos_team') || [];
+      var editors = team.filter(function (t) { return /edit|retouch|album|color/i.test(t.role || ''); });
+
+      var bookingOpts = '<option value="">(none)</option>' + bookings.map(function (b) {
+        return '<option value="' + Utils.escapeHTML(b.id) + '"' + (e.bookingId === b.id ? ' selected' : '') + '>' +
+          Utils.escapeHTML(b.id + ' \u00b7 ' + (b.clientName || '') + ' \u00b7 ' + (b.eventType || b.kind || '')) + '</option>';
+      }).join('');
+
+      var content = document.createElement('div');
+      content.innerHTML =
+        '<h3>' + (isEdit ? 'Edit Editing Task' : 'Add Editing Task') + '</h3>' +
+        '<form id="editing-form" autocomplete="off" novalidate>' +
+        '<div class="form-grid">' +
+          '<div class="field"><label>Editing ID</label><input type="text" value="' + Utils.escapeHTML(e.id) + '" readonly></div>' +
+          '<div class="field"><label>Booking *</label><select name="bookingId" data-role="booking" required>' + bookingOpts + '</select></div>' +
+          '<div class="field"><label>Client</label><select name="clientId">' +
+            '<option value="">\u2014</option>' +
+            clients.map(function (c) { return '<option value="' + Utils.escapeHTML(c.id) + '"' + (e.clientId === c.id ? ' selected' : '') + '>' + Utils.escapeHTML(c.name || c.id) + '</option>'; }).join('') +
+          '</select></div>' +
+          '<div class="field"><label>Project Type *</label><select name="projectType" data-role="ptype" required>' +
+            PROJECT_TYPES.map(function (t) { return '<option' + (e.projectType === t ? ' selected' : '') + '>' + Utils.escapeHTML(t) + '</option>'; }).join('') +
+          '</select></div>' +
+          '<div class="field"><label>Editor *</label><select name="editorId" required>' +
+            '<option value="">Select editor...</option>' +
+            editors.map(function (m) { return '<option value="' + Utils.escapeHTML(m.id) + '"' + (e.editorId === m.id ? ' selected' : '') + '>' + Utils.escapeHTML(m.name || m.id) + ' \u00b7 ' + Utils.escapeHTML(m.role || '') + '</option>'; }).join('') +
+          '</select></div>' +
+          '<div class="field"><label>Start Date</label><input type="date" name="startDate" value="' + Utils.escapeHTML(e.startDate || '') + '"></div>' +
+          '<div class="field"><label>Due Date *</label><input type="date" name="dueDate" value="' + Utils.escapeHTML(e.dueDate || '') + '" required></div>' +
+          '<div class="field" data-show-when="photo"><label>Total Photos</label><input type="number" name="totalPhotos" min="0" value="' + Utils.escapeHTML(String(e.totalPhotos || 0)) + '"></div>' +
+          '<div class="field" data-show-when="photo"><label>Selected Photos</label><input type="number" name="selectedPhotos" min="0" value="' + Utils.escapeHTML(String(e.selectedPhotos || 0)) + '"></div>' +
+          '<div class="field" data-show-when="photo"><label>Edited Photos</label><input type="number" name="editedPhotos" min="0" value="' + Utils.escapeHTML(String(e.editedPhotos || 0)) + '"></div>' +
+          '<div class="field" data-show-when="video"><label>Video Duration (mm:ss)</label><input type="text" name="videoDuration" pattern="[0-9]{1,2}:[0-9]{2}" placeholder="03:45" value="' + Utils.escapeHTML(e.videoDuration || '') + '"></div>' +
+          '<div class="field" data-show-when="video"><label>Video Stage</label><select name="videoStage">' +
+            ['','Rough Cut','Review','Final'].map(function (s) { return '<option' + (e.videoStage === s ? ' selected' : '') + '>' + Utils.escapeHTML(s) + '</option>'; }).join('') +
+          '</select></div>' +
+          '<div class="field" data-show-when="album"><label>Album Pages</label><input type="number" name="albumPages" min="0" value="' + Utils.escapeHTML(String(e.albumPages || 0)) + '"></div>' +
+          '<div class="field" data-show-when="album"><label>Pages Completed</label><input type="number" name="pagesCompleted" min="0" value="' + Utils.escapeHTML(String(e.pagesCompleted || 0)) + '"></div>' +
+          '<div class="field"><label>Status</label><select name="status">' +
+            EDITING_STATUSES.map(function (s) { return '<option' + (e.status === s ? ' selected' : '') + '>' + Utils.escapeHTML(s) + '</option>'; }).join('') +
+          '</select></div>' +
+          '<div class="field"><label>Priority</label><select name="priority">' +
+            PRIORITIES.map(function (p) { return '<option' + (e.priority === p ? ' selected' : '') + '>' + Utils.escapeHTML(p) + '</option>'; }).join('') +
+          '</select></div>' +
+          '<div class="field full"><label>Notes</label><textarea name="notes" rows="3">' + Utils.escapeHTML(e.notes || '') + '</textarea></div>' +
+        '</div>' +
+        '<div class="modal-actions">' +
+          (isEdit ? '<button type="button" class="btn btn-danger" data-act="delete">Delete</button>' : '') +
+          '<button type="button" class="btn btn-ghost" data-act="cancel">Cancel</button>' +
+          '<button type="submit" class="btn btn-primary">Save</button>' +
+        '</div>' +
+        '</form>';
+      var ctrl = openFormModal(content);
+      var form = content.querySelector('#editing-form');
+
+      function applyTypeVisibility() {
+        var ptype = form.querySelector('[data-role="ptype"]').value;
+        var bucket = (ptype === 'Album Design') ? 'album' : (VIDEO_PROJECT_TYPES.indexOf(ptype) !== -1 ? 'video' : 'photo');
+        content.querySelectorAll('[data-show-when]').forEach(function (el) {
+          el.style.display = (el.dataset.showWhen === bucket) ? '' : 'none';
+        });
+      }
+      applyTypeVisibility();
+      form.querySelector('[data-role="ptype"]').addEventListener('change', applyTypeVisibility);
+
+      var bkSel = form.querySelector('[data-role="booking"]');
+      var clSel = form.querySelector('select[name="clientId"]');
+      bkSel.addEventListener('change', function () {
+        var b = findBooking(bkSel.value);
+        if (b && b.clientId && clSel) clSel.value = b.clientId;
+      });
+
+      content.querySelector('[data-act="cancel"]').addEventListener('click', ctrl.close);
+      var del = content.querySelector('[data-act="delete"]');
+      if (del) {
+        del.addEventListener('click', function () {
+          Utils.confirmDialog('Delete this editing task?').then(function (yes) {
+            if (!yes) return;
+            Store.patch('studioos_editing', function (list) { return (list || []).filter(function (x) { return x.id !== e.id; }); });
+            logActivity('delete', 'editing', e.id, 'Deleted editing ' + e.id);
+            try { SoundEngine.beep('alert'); } catch (e2) {}
+            toast({ kind: 'success', title: 'Editing deleted' });
+            ctrl.close();
+          });
+        });
+      }
+
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var fd = new FormData(form);
+        var bookingId = String(fd.get('bookingId') || '').trim();
+        var projectType = String(fd.get('projectType') || '').trim();
+        var dueDate = String(fd.get('dueDate') || '').trim();
+        var editorId = String(fd.get('editorId') || '').trim();
+        if (!bookingId) { toast({ kind: 'error', title: 'Booking required' }); return; }
+        if (!projectType) { toast({ kind: 'error', title: 'Project type required' }); return; }
+        if (!dueDate) { toast({ kind: 'error', title: 'Due date required' }); return; }
+        if (!editorId) { toast({ kind: 'error', title: 'Editor required' }); return; }
+        var clientId = String(fd.get('clientId') || '');
+        var b = findBooking(bookingId);
+        var saved = Object.assign({}, e, {
+          bookingId: bookingId,
+          clientId: clientId || (b && b.clientId) || '',
+          clientName: (findClient(clientId || (b && b.clientId)) || {}).name || (b && b.clientName) || e.clientName || '',
+          projectType: projectType,
+          editorId: editorId,
+          startDate: String(fd.get('startDate') || ''),
+          dueDate: dueDate,
+          totalPhotos: Number(fd.get('totalPhotos') || 0) || 0,
+          selectedPhotos: Number(fd.get('selectedPhotos') || 0) || 0,
+          editedPhotos: Number(fd.get('editedPhotos') || 0) || 0,
+          videoDuration: String(fd.get('videoDuration') || ''),
+          videoStage: String(fd.get('videoStage') || ''),
+          albumPages: Number(fd.get('albumPages') || 0) || 0,
+          pagesCompleted: Number(fd.get('pagesCompleted') || 0) || 0,
+          status: String(fd.get('status') || 'Files Received'),
+          priority: String(fd.get('priority') || 'Normal'),
+          notes: String(fd.get('notes') || ''),
+          updatedAt: new Date().toISOString()
+        });
+        if (!isEdit) saved.createdAt = saved.updatedAt;
+        Store.patch('studioos_editing', function (list) {
+          list = Array.isArray(list) ? list.slice() : [];
+          var idx = -1;
+          for (var i = 0; i < list.length; i++) if (list[i].id === saved.id) { idx = i; break; }
+          if (idx === -1) list.push(saved); else list[idx] = saved;
+          return list;
+        });
+        // Cross-module side effects on save
+        if (saved.status === 'Final Ready') ensureDeliveryForEditing(saved);
+        if (saved.status === 'Delivered') markBookingDeliveredFromEditing(saved);
+        logActivity(isEdit ? 'update' : 'create', 'editing', saved.id, (isEdit ? 'Updated' : 'Created') + ' editing ' + saved.id);
+        toast({ kind: 'success', title: 'Saved \u2713', body: 'Editing ' + saved.id });
+        try { SoundEngine.beep('save'); } catch (e2) {}
+        ctrl.close();
+      });
+      return ctrl;
+    }
+
+    Editing.filter = function (list) {
+      var q = String(Editing.state.search || '').toLowerCase().trim();
+      var pt = Editing.state.projectType;
+      var pr = Editing.state.priority;
+      return (list || []).map(normalizeEditing).filter(function (e) {
+        if (!e) return false;
+        if (pt && pt !== 'All' && e.projectType !== pt) return false;
+        if (pr && pr !== 'All' && (e.priority || 'Normal') !== pr) return false;
+        if (!q) return true;
+        var c = findClient(e.clientId);
+        var t = findTeam(e.editorId);
+        var hay = [e.id, e.clientName, c && c.name, e.projectType, e.notes, t && t.name].join(' ').toLowerCase();
+        return hay.indexOf(q) !== -1;
+      });
+    };
+
+    function buildEditingCard(e) {
+      var c = findClient(e.clientId);
+      var ed = findTeam(e.editorId);
+      var due = editingDueChip(e);
+      var pct = editingProgressPct(e);
+      var lbl = editingProgressLabel(e);
+      var icon = PROJECT_TYPE_ICON[e.projectType] || '\u2728';
+      var card = document.createElement('div');
+      card.className = 'editing-card';
+      card.dataset.editingId = e.id;
+      card.dataset.priority = e.priority || 'Normal';
+      card.draggable = true;
+      card.innerHTML =
+        '<div class="row" style="gap:8px;align-items:center">' +
+          clientAvatarHTML(c) +
+          '<div style="flex:1;min-width:0">' +
+            '<div class="client-name" style="font-size:13px">' + Utils.escapeHTML((c && c.name) || e.clientName || 'Unknown') + '</div>' +
+            '<div class="client-meta">' + Utils.escapeHTML(icon + ' ' + (e.projectType || 'Project')) + '</div>' +
+          '</div>' +
+          '<span class="countdown-chip ' + Utils.escapeHTML(due.cls) + '" title="Due">' + Utils.escapeHTML(due.label) + '</span>' +
+        '</div>' +
+        '<div class="row" style="gap:10px;align-items:center">' +
+          ringSVG(pct, lbl) +
+          '<div style="flex:1;min-width:0">' +
+            '<div class="row" style="gap:6px;flex-wrap:wrap">' +
+              '<span class="stat-pill" style="font-size:11px">' + Utils.escapeHTML(e.status) + '</span>' +
+              (ed ? teamAvatarHTML(ed) : '') +
+            '</div>' +
+            '<div class="client-meta" style="font-size:11px">' + Utils.escapeHTML(e.id) + (e.dueDate ? ' \u00b7 due ' + Utils.formatDate(e.dueDate) : '') + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="quick-btns">' +
+          '<button class="icon-btn" type="button" data-ed-act="next" title="Mark next step">Next \u2192</button>' +
+          '<button class="icon-btn wa" type="button" data-ed-act="wa" title="Send client update">WA Update</button>' +
+          '<button class="icon-btn" type="button" data-ed-act="note" title="Add note">+ Note</button>' +
+          '<button class="icon-btn" type="button" data-ed-act="deliver" title="Mark delivered">Mark Delivered</button>' +
+        '</div>' +
+        '<select class="icon-btn" data-ed-move aria-label="Move to status" style="font-size:11px">' +
+          EDITING_STATUSES.map(function (st) { return '<option' + (e.status === st ? ' selected' : '') + '>' + st + '</option>'; }).join('') +
+        '</select>' +
+        '<span class="priority-dot" aria-hidden="true"></span>';
+      return card;
+    }
+
+    function renderEditingKanban(host, rows) {
+      var wrap = document.createElement('div');
+      wrap.className = 'kanban-wrap';
+      var byStatus = {};
+      EDITING_STATUSES.forEach(function (s) { byStatus[s] = []; });
+      rows.forEach(function (e) {
+        var s = EDITING_STATUSES.indexOf(e.status) !== -1 ? e.status : 'Files Received';
+        byStatus[s].push(e);
+      });
+      EDITING_STATUSES.forEach(function (s) {
+        byStatus[s].sort(function (a, b) {
+          return (a.dueDate || '9999') < (b.dueDate || '9999') ? -1 : 1;
+        });
+        var col = document.createElement('div');
+        col.className = 'kanban-col';
+        col.dataset.status = s;
+        if (Editing.state.collapsed[s]) col.dataset.collapsed = 'true';
+        col.innerHTML = '<div class="kanban-head"><div class="kanban-title"><span class="kanban-status-dot" style="background:' + EDITING_STATUS_COLOR[s] + '"></span>' + Utils.escapeHTML(s) + '</div><div><span class="module-count">' + byStatus[s].length + '</span></div></div>';
+        var head = col.querySelector('.kanban-head');
+        head.addEventListener('click', function () {
+          Editing.state.collapsed[s] = !Editing.state.collapsed[s];
+          if (Editing.state.collapsed[s]) col.dataset.collapsed = 'true';
+          else col.removeAttribute('data-collapsed');
+        });
+        var list = document.createElement('div');
+        list.className = 'kanban-list';
+        if (!byStatus[s].length) {
+          var empty = document.createElement('div');
+          empty.className = 'kanban-empty';
+          empty.textContent = '\u2014';
+          list.appendChild(empty);
+        } else {
+          byStatus[s].forEach(function (e) { list.appendChild(buildEditingCard(e)); });
+        }
+        col.appendChild(list);
+        col.addEventListener('dragover', function (ev) { ev.preventDefault(); col.classList.add('drag-over'); });
+        col.addEventListener('dragleave', function () { col.classList.remove('drag-over'); });
+        col.addEventListener('drop', function (ev) {
+          ev.preventDefault();
+          col.classList.remove('drag-over');
+          var id = ev.dataTransfer && ev.dataTransfer.getData('text/editing-id');
+          if (id) editingChangeStatus(id, s);
+        });
+        wrap.appendChild(col);
+      });
+      host.appendChild(wrap);
+    }
+
+    function renderEditingQueue(host, rows) {
+      var sorted = rows.slice().sort(function (a, b) {
+        var ad = dayDiff(a.dueDate || a.due);
+        var bd = dayDiff(b.dueDate || b.due);
+        if (ad === null) ad = 9999;
+        if (bd === null) bd = 9999;
+        return ad - bd;
+      });
+      var wrap = document.createElement('div');
+      wrap.className = 'client-grid';
+      wrap.style.display = 'grid';
+      wrap.style.gridTemplateColumns = 'repeat(auto-fill, minmax(280px, 1fr))';
+      wrap.style.gap = '10px';
+      sorted.forEach(function (e) { wrap.appendChild(buildEditingCard(e)); });
+      host.appendChild(wrap);
+    }
+
+    Editing.render = function () {
+      var sec = document.querySelector('section[data-view="editing"]');
+      if (!sec) return;
+      var board = sec.querySelector('#editing-board');
+      var countEl = sec.querySelector('#editing-count');
+      if (!board) return;
+      var all = (Store.get('studioos_editing') || []).map(normalizeEditing).filter(Boolean);
+      var visible = Editing.filter(all);
+      if (countEl) countEl.textContent = String(visible.length);
+      board.innerHTML = '';
+      if (!all.length) {
+        var empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.innerHTML = '<div class="empty-emoji">\uD83C\uDFA8</div><h3>No editing tasks yet</h3><p>Add a task to populate the pipeline.</p>' +
+          '<button class="btn btn-primary" type="button" data-empty-act="add-editing">+ Add Editing Task</button>';
+        board.appendChild(empty);
+        var btn = empty.querySelector('[data-empty-act="add-editing"]');
+        if (btn) btn.addEventListener('click', function () { openEditingForm(null); });
+        return;
+      }
+      if (Editing.state.view === 'kanban') renderEditingKanban(board, visible);
+      else renderEditingQueue(board, visible);
+    };
+
+    Editing.bind = function () {
+      if (Editing._bound) return;
+      Editing._bound = true;
+      var sec = document.querySelector('section[data-view="editing"]');
+      if (!sec) return;
+      var search = sec.querySelector('#editing-search');
+      if (search) {
+        search.addEventListener('input', Utils.debounce(function () {
+          Editing.state.search = search.value || '';
+          Editing.render();
+        }, 250));
+      }
+      sec.querySelectorAll('[data-ed-type]').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          Editing.state.projectType = chip.dataset.edType;
+          sec.querySelectorAll('[data-ed-type]').forEach(function (c) { c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
+          Editing.render();
+        });
+      });
+      sec.querySelectorAll('[data-ed-priority]').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          Editing.state.priority = chip.dataset.edPriority;
+          sec.querySelectorAll('[data-ed-priority]').forEach(function (c) { c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
+          Editing.render();
+        });
+      });
+      sec.querySelectorAll('[data-ed-view]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          Editing.state.view = btn.dataset.edView;
+          sec.querySelectorAll('[data-ed-view]').forEach(function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+          Editing.render();
+        });
+      });
+      var addBtn = sec.querySelector('#editing-add-btn');
+      if (addBtn) addBtn.addEventListener('click', function () { openEditingForm(null); });
+
+      sec.addEventListener('click', function (ev) {
+        var act = ev.target.closest('[data-ed-act]');
+        var card = ev.target.closest('.editing-card');
+        if (act && card) {
+          ev.stopPropagation();
+          var id = card.dataset.editingId;
+          var e = findEditing(id);
+          if (!e) return;
+          var name = act.dataset.edAct;
+          if (name === 'next') {
+            editingMarkNext(id);
+          } else if (name === 'wa') {
+            var c = findClient(e.clientId);
+            window.open(Utils.whatsappLink((c && (c.whatsapp || c.phone)) || '', editingWhatsappMessage(e)), '_blank', 'noopener');
+          } else if (name === 'note') {
+            editingAddNote(id);
+          } else if (name === 'deliver') {
+            editingChangeStatus(id, 'Delivered');
+          }
+          return;
+        }
+        if (card && !ev.target.closest('select')) {
+          openEditingForm(findEditing(card.dataset.editingId));
+        }
+      });
+      sec.addEventListener('dragstart', function (ev) {
+        var card = ev.target.closest('.editing-card');
+        if (!card) return;
+        if (ev.dataTransfer) {
+          ev.dataTransfer.effectAllowed = 'move';
+          ev.dataTransfer.setData('text/editing-id', card.dataset.editingId);
+        }
+        card.classList.add('dragging');
+      });
+      sec.addEventListener('dragend', function (ev) {
+        var card = ev.target.closest('.editing-card');
+        if (card) card.classList.remove('dragging');
+      });
+      sec.addEventListener('change', function (ev) {
+        var sel = ev.target.closest('[data-ed-move]');
+        if (!sel) return;
+        var card = sel.closest('.editing-card');
+        if (!card) return;
+        editingChangeStatus(card.dataset.editingId, sel.value);
+      });
+
+      ['studioos_editing','studioos_clients','studioos_bookings','studioos_team','studioos_deliveries'].forEach(function (k) {
+        Store.subscribe(k, Utils.debounce(function () {
+          if (Router.current === 'editing') Editing.render();
+        }, 250));
+      });
+    };
+
+    StudioOS.Editing = Editing;
+    StudioOS.openEditingForm = openEditingForm;
+
+    window.addEventListener('view:enter', function (ev) {
+      var view = ev.detail && ev.detail.view;
+      if (view === 'editing') {
+        Editing.bind();
+        Editing.render();
+      }
+    });
+    window.addEventListener('fab:editing', function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      openEditingForm(null);
+    });
+    window.addEventListener('open:editing-form', function (ev) {
+      var detail = (ev && ev.detail) || {};
+      openEditingForm(detail.id ? findEditing(detail.id) : null, detail);
+    });
+    // @endregion:js-editing
 
     // @endregion:js-modules
 
