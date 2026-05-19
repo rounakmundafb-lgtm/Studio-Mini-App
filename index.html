@@ -1,0 +1,1930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0e1a">
+  <meta name="description" content="StudioOS — offline-first photography studio command centre. Single-file mini app.">
+  <title>StudioOS — Photography Studio Command Centre</title>
+
+  <!-- CDN libraries: feature-detected at every use site, since CDNs may be unreachable in some environments. -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2/dist/jspdf.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@latest" defer></script>
+
+  <style>
+    /* ===== Reset + base ===== */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+      overflow-x: hidden;
+      transition: background-color .35s ease, color .35s ease;
+    }
+    button, input, textarea, select { font: inherit; color: inherit; }
+    button { cursor: pointer; background: none; border: 0; }
+    a { color: var(--accent); text-decoration: none; }
+    img { max-width: 100%; display: block; }
+    [hidden] { display: none !important; }
+
+    /* ===== Default theme: Midnight Lens ===== */
+    :root, :root[data-theme='midnight-lens'] {
+      --bg: #0a0e1a;
+      --bg-soft: #111626;
+      --card: rgba(20, 26, 44, 0.72);
+      --card-border: rgba(120, 140, 200, 0.18);
+      --text: #e6ecff;
+      --muted: #8893b5;
+      --accent: #6ea8ff;
+      --accent-2: #b388ff;
+      --accent-soft: rgba(110, 168, 255, 0.18);
+      --success: #34d399;
+      --warning: #fbbf24;
+      --danger: #f87171;
+      --info: #60a5fa;
+      --shadow: 0 14px 40px -12px rgba(0, 0, 0, 0.55);
+      --glow: 0 0 28px rgba(110, 168, 255, 0.35);
+      --lens-ring: radial-gradient(circle at 30% 30%, rgba(110,168,255,0.35), rgba(0,0,0,0) 60%);
+      --film-strip: repeating-linear-gradient(90deg, rgba(255,255,255,0.04) 0 2px, transparent 2px 28px);
+    }
+    :root[data-theme='golden-wedding'] {
+      --bg: #1a120a;
+      --bg-soft: #25180c;
+      --card: rgba(46, 30, 14, 0.78);
+      --card-border: rgba(212, 175, 55, 0.22);
+      --text: #fdf4d9;
+      --muted: #b6a06a;
+      --accent: #d4af37;
+      --accent-2: #f5c453;
+      --accent-soft: rgba(212, 175, 55, 0.18);
+      --success: #84cc16;
+      --warning: #facc15;
+      --danger: #ef4444;
+      --info: #f59e0b;
+      --shadow: 0 14px 40px -12px rgba(80, 50, 0, 0.55);
+      --glow: 0 0 28px rgba(212, 175, 55, 0.4);
+      --lens-ring: radial-gradient(circle at 30% 30%, rgba(212,175,55,0.45), rgba(0,0,0,0) 60%);
+      --film-strip: repeating-linear-gradient(90deg, rgba(255,215,120,0.05) 0 2px, transparent 2px 28px);
+    }
+    :root[data-theme='neon-studio'] {
+      --bg: #07091a;
+      --bg-soft: #0e1130;
+      --card: rgba(20, 18, 50, 0.72);
+      --card-border: rgba(255, 80, 200, 0.25);
+      --text: #f0f2ff;
+      --muted: #8a8fc7;
+      --accent: #ff4fd8;
+      --accent-2: #4ff0ff;
+      --accent-soft: rgba(255, 79, 216, 0.18);
+      --success: #4ade80;
+      --warning: #fde047;
+      --danger: #fb7185;
+      --info: #4ff0ff;
+      --shadow: 0 14px 40px -12px rgba(255, 79, 216, 0.45);
+      --glow: 0 0 32px rgba(255, 79, 216, 0.55);
+      --lens-ring: radial-gradient(circle at 30% 30%, rgba(79,240,255,0.5), rgba(0,0,0,0) 60%);
+      --film-strip: repeating-linear-gradient(90deg, rgba(255,79,216,0.05) 0 2px, transparent 2px 28px);
+    }
+    :root[data-theme='film-noir'] {
+      --bg: #0c0c0c;
+      --bg-soft: #161616;
+      --card: rgba(25, 25, 25, 0.85);
+      --card-border: rgba(220, 220, 220, 0.18);
+      --text: #ededed;
+      --muted: #9a9a9a;
+      --accent: #d4d4d4;
+      --accent-2: #ffffff;
+      --accent-soft: rgba(220, 220, 220, 0.14);
+      --success: #c0c0c0;
+      --warning: #e8e8e8;
+      --danger: #a8a8a8;
+      --info: #b8b8b8;
+      --shadow: 0 14px 40px -12px rgba(0, 0, 0, 0.85);
+      --glow: 0 0 22px rgba(255, 255, 255, 0.18);
+      --lens-ring: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.18), rgba(0,0,0,0) 60%);
+      --film-strip: repeating-linear-gradient(90deg, rgba(255,255,255,0.06) 0 2px, transparent 2px 28px);
+    }
+    :root[data-theme='sunset-shoot'] {
+      --bg: #1a0f1f;
+      --bg-soft: #2a1628;
+      --card: rgba(54, 26, 56, 0.74);
+      --card-border: rgba(255, 138, 101, 0.22);
+      --text: #fff1e6;
+      --muted: #c89a8b;
+      --accent: #ff8a65;
+      --accent-2: #ffb38a;
+      --accent-soft: rgba(255, 138, 101, 0.2);
+      --success: #fbbf77;
+      --warning: #ffd166;
+      --danger: #ef476f;
+      --info: #ff9f1c;
+      --shadow: 0 14px 40px -12px rgba(255, 90, 60, 0.4);
+      --glow: 0 0 28px rgba(255, 138, 101, 0.45);
+      --lens-ring: radial-gradient(circle at 30% 30%, rgba(255,138,101,0.5), rgba(0,0,0,0) 60%);
+      --film-strip: repeating-linear-gradient(90deg, rgba(255,138,101,0.06) 0 2px, transparent 2px 28px);
+    }
+    :root[data-theme='bridal-pearl'] {
+      --bg: #fbf6f1;
+      --bg-soft: #f3ebe2;
+      --card: rgba(255, 251, 247, 0.86);
+      --card-border: rgba(180, 140, 120, 0.22);
+      --text: #2d1f1a;
+      --muted: #8a6f64;
+      --accent: #b76e79;
+      --accent-2: #d4a373;
+      --accent-soft: rgba(183, 110, 121, 0.16);
+      --success: #8aac6e;
+      --warning: #d49a3a;
+      --danger: #c94f4f;
+      --info: #8a99c9;
+      --shadow: 0 14px 40px -12px rgba(150, 100, 90, 0.25);
+      --glow: 0 0 22px rgba(183, 110, 121, 0.35);
+      --lens-ring: radial-gradient(circle at 30% 30%, rgba(183,110,121,0.25), rgba(255,255,255,0) 60%);
+      --film-strip: repeating-linear-gradient(90deg, rgba(120,80,70,0.04) 0 2px, transparent 2px 28px);
+    }
+    :root[data-theme='forest-frame'] {
+      --bg: #0d1a14;
+      --bg-soft: #142820;
+      --card: rgba(20, 40, 32, 0.78);
+      --card-border: rgba(120, 200, 160, 0.22);
+      --text: #e6f4ec;
+      --muted: #88a896;
+      --accent: #6ee7b7;
+      --accent-2: #a7f3d0;
+      --accent-soft: rgba(110, 231, 183, 0.16);
+      --success: #34d399;
+      --warning: #fcd34d;
+      --danger: #f87171;
+      --info: #38bdf8;
+      --shadow: 0 14px 40px -12px rgba(0, 60, 30, 0.45);
+      --glow: 0 0 26px rgba(110, 231, 183, 0.35);
+      --lens-ring: radial-gradient(circle at 30% 30%, rgba(110,231,183,0.4), rgba(0,0,0,0) 60%);
+      --film-strip: repeating-linear-gradient(90deg, rgba(110,231,183,0.05) 0 2px, transparent 2px 28px);
+    }
+    :root[data-theme='reading-mode'] {
+      --bg: #f4ecd8;
+      --bg-soft: #ebe1c8;
+      --card: rgba(252, 246, 230, 0.96);
+      --card-border: rgba(120, 90, 60, 0.22);
+      --text: #3a2a1a;
+      --muted: #7a6650;
+      --accent: #8b5a2b;
+      --accent-2: #a26b3a;
+      --accent-soft: rgba(139, 90, 43, 0.14);
+      --success: #6e8a3c;
+      --warning: #b8861b;
+      --danger: #a04040;
+      --info: #5a7a8a;
+      --shadow: 0 10px 30px -10px rgba(80, 60, 30, 0.3);
+      --glow: 0 0 18px rgba(139, 90, 43, 0.25);
+      --lens-ring: radial-gradient(circle at 30% 30%, rgba(139,90,43,0.18), rgba(0,0,0,0) 60%);
+      --film-strip: repeating-linear-gradient(90deg, rgba(80,60,30,0.04) 0 2px, transparent 2px 28px);
+    }
+
+    /* ===== Decorative body layers ===== */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background: var(--film-strip);
+      opacity: 0.35;
+      pointer-events: none;
+      z-index: 0;
+    }
+    body::after {
+      content: '';
+      position: fixed;
+      top: -10vh; left: -10vw;
+      width: 60vw; height: 60vh;
+      background: var(--lens-ring);
+      filter: blur(40px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ===== Layout grid ===== */
+    #app-shell {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      grid-template-rows: 64px 1fr;
+      grid-template-areas:
+        'sidebar topbar'
+        'sidebar main';
+      min-height: 100vh;
+      min-height: 100dvh;
+    }
+    #topbar { grid-area: topbar; }
+    #sidebar { grid-area: sidebar; }
+    #view-host { grid-area: main; padding: 22px clamp(14px, 3vw, 32px) 120px; overflow-x: hidden; }
+
+    /* ===== Topbar ===== */
+    #topbar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 0 22px;
+      background: var(--bg-soft);
+      border-bottom: 1px solid var(--card-border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    #topbar .brand { font-weight: 700; letter-spacing: 0.4px; display: flex; align-items: center; gap: 10px; }
+    #topbar .brand-mark {
+      width: 30px; height: 30px; border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: var(--glow);
+      display: grid; place-items: center;
+      color: #0a0e1a;
+      font-weight: 800;
+    }
+    #topbar .topbar-spacer { flex: 1; }
+    #topbar .mode-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid var(--card-border);
+    }
+    #topbar .topbar-search {
+      flex: 0 1 320px;
+      display: flex; align-items: center; gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 8px 12px;
+    }
+    #topbar .topbar-search input {
+      background: transparent; border: 0; outline: 0; flex: 1; min-width: 0;
+    }
+    .icon-btn {
+      width: 38px; height: 38px;
+      border-radius: 11px;
+      display: grid; place-items: center;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease;
+    }
+    .icon-btn:hover { box-shadow: var(--glow); }
+    .icon-btn:active { transform: scale(0.96); }
+
+    /* ===== Sidebar ===== */
+    #sidebar {
+      background: var(--bg-soft);
+      border-right: 1px solid var(--card-border);
+      padding: 18px 14px;
+      overflow-y: auto;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      height: 100dvh;
+    }
+    #sidebar .nav-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      color: var(--muted);
+      font-weight: 500;
+      width: 100%;
+      text-align: left;
+      transition: background-color .2s ease, color .2s ease, transform .15s ease;
+    }
+    #sidebar .nav-item:hover { background: var(--accent-soft); color: var(--text); }
+    #sidebar .nav-item[aria-current='page'] {
+      background: var(--accent-soft);
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px var(--card-border), var(--glow);
+    }
+    #sidebar .nav-item .nav-icon { width: 18px; height: 18px; flex: 0 0 18px; }
+    #sidebar .nav-section-label {
+      font-size: 11px;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 14px 12px 6px;
+    }
+
+    /* ===== Cards & glass ===== */
+    .glass {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: var(--shadow);
+    }
+    .card-pad { padding: 18px; }
+    .stack-md > * + * { margin-top: 14px; }
+    .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .grid-2 { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+    .grid-3 { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    h1, h2, h3 { margin: 0 0 8px; font-weight: 700; letter-spacing: 0.2px; }
+    h1 { font-size: 26px; }
+    h2 { font-size: 20px; }
+    h3 { font-size: 16px; }
+    p { margin: 0 0 8px; color: var(--muted); }
+
+    /* ===== Buttons ===== */
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      font-weight: 600;
+      transition: transform .15s ease, box-shadow .2s ease, background-color .2s ease;
+    }
+    .btn:hover { box-shadow: var(--glow); }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #0a0e1a;
+      border-color: transparent;
+    }
+    .btn-ghost { background: transparent; }
+    .btn-danger { color: var(--danger); border-color: var(--danger); }
+
+    /* ===== Inputs ===== */
+    .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .field label { font-size: 13px; color: var(--muted); font-weight: 500; }
+    .field input, .field textarea, .field select {
+      background: var(--bg-soft);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text);
+      outline: 0;
+      transition: border-color .2s ease, box-shadow .2s ease;
+    }
+    .field input:focus, .field textarea:focus, .field select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    /* ===== Lens pulse bar (loading) ===== */
+    .lens-pulse-bar {
+      position: relative;
+      height: 3px;
+      background: var(--accent-soft);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .lens-pulse-bar::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      animation: lensScan 1.6s ease-in-out infinite;
+    }
+    @keyframes lensScan {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    /* ===== Bottom nav (mobile) ===== */
+    #bottom-nav {
+      display: none;
+      position: fixed;
+      left: 12px; right: 12px;
+      bottom: calc(12px + env(safe-area-inset-bottom));
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 22px;
+      padding: 8px 10px;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: var(--shadow);
+      z-index: 30;
+      justify-content: space-around;
+      align-items: center;
+    }
+    #bottom-nav .nav-tab {
+      flex: 1;
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      padding: 8px 4px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      position: relative;
+      border-radius: 14px;
+      transition: color .2s ease, background-color .2s ease;
+    }
+    #bottom-nav .nav-tab[aria-current='page'] {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+    #bottom-nav .nav-tab[aria-current='page']::before {
+      content: '';
+      position: absolute;
+      top: -2px; left: 30%; right: 30%; height: 3px;
+      background: var(--accent);
+      border-radius: 999px;
+      box-shadow: var(--glow);
+    }
+    #bottom-nav .nav-tab svg { width: 22px; height: 22px; }
+
+    /* ===== FAB ===== */
+    .fab {
+      position: fixed;
+      right: calc(20px + env(safe-area-inset-right));
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      width: 56px; height: 56px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #0a0e1a;
+      box-shadow: var(--shadow), var(--glow);
+      display: grid; place-items: center;
+      z-index: 40;
+      transition: transform .2s ease;
+    }
+    .fab:hover { transform: scale(1.06); }
+    .fab:active { transform: scale(0.94); }
+    @media (max-width: 820px) {
+      .fab { bottom: calc(86px + env(safe-area-inset-bottom)); }
+    }
+
+    /* ===== Toasts ===== */
+    .toast-stack {
+      position: fixed;
+      top: calc(16px + env(safe-area-inset-top));
+      right: calc(16px + env(safe-area-inset-right));
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 100;
+      pointer-events: none;
+      max-width: min(360px, calc(100vw - 32px));
+    }
+    .toast {
+      pointer-events: auto;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-left: 4px solid var(--accent);
+      border-radius: 14px;
+      padding: 12px 14px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      animation: toastIn .26s ease both;
+      cursor: pointer;
+    }
+    .toast.kind-success { border-left-color: var(--success); }
+    .toast.kind-error { border-left-color: var(--danger); }
+    .toast.kind-warning { border-left-color: var(--warning); }
+    .toast.kind-info { border-left-color: var(--info); }
+    .toast .toast-title { font-weight: 700; margin-bottom: 2px; }
+    .toast .toast-body { color: var(--muted); font-size: 13px; }
+    .toast.leaving { animation: toastOut .22s ease both; }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate3d(20px, -6px, 0) scale(0.96); }
+      to { opacity: 1; transform: translate3d(0,0,0) scale(1); }
+    }
+    @keyframes toastOut {
+      from { opacity: 1; transform: translate3d(0,0,0) scale(1); }
+      to { opacity: 0; transform: translate3d(40px, -10px, 0) scale(0.94); }
+    }
+
+    /* ===== Modal ===== */
+    .modal-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(2, 4, 12, 0.55);
+      backdrop-filter: blur(6px);
+      display: grid; place-items: center;
+      z-index: 90;
+      padding: 16px;
+      animation: fadeIn .2s ease both;
+    }
+    .modal {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 20px;
+      max-width: 560px;
+      width: 100%;
+      max-height: 86vh;
+      overflow-y: auto;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    /* ===== Bottom sheet ===== */
+    .bottom-sheet {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      background: var(--card);
+      border-top: 1px solid var(--card-border);
+      border-radius: 22px 22px 0 0;
+      padding: 18px;
+      padding-bottom: calc(18px + env(safe-area-inset-bottom));
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      z-index: 80;
+      animation: sheetIn .25s ease both;
+      max-height: 80vh;
+      overflow-y: auto;
+    }
+    @keyframes sheetIn {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+
+    /* ===== Skeleton shimmer ===== */
+    .skeleton {
+      background: linear-gradient(90deg, var(--bg-soft) 0%, var(--accent-soft) 50%, var(--bg-soft) 100%);
+      background-size: 200% 100%;
+      border-radius: 8px;
+      animation: shimmer 1.4s ease-in-out infinite;
+      min-height: 14px;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* ===== Settings UI helpers ===== */
+    .theme-tile {
+      border-radius: 14px;
+      padding: 14px;
+      border: 2px solid transparent;
+      background: var(--bg-soft);
+      cursor: pointer;
+      text-align: left;
+      transition: border-color .2s ease, transform .15s ease;
+    }
+    .theme-tile.active { border-color: var(--accent); box-shadow: var(--glow); }
+    .theme-swatch {
+      height: 52px; border-radius: 10px; margin-bottom: 8px;
+    }
+
+    /* ===== Mobile breakpoint ===== */
+    @media (max-width: 820px) {
+      #app-shell {
+        grid-template-columns: 1fr;
+        grid-template-rows: 56px 1fr;
+        grid-template-areas:
+          'topbar'
+          'main';
+      }
+      #sidebar { display: none; }
+      #bottom-nav { display: flex; }
+      #view-host { padding: 14px 14px 140px; }
+      #topbar { padding: 0 14px; }
+      #topbar .topbar-search { display: none; }
+      h1 { font-size: 22px; }
+    }
+
+    /* ===== Reduced motion ===== */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+      }
+    }
+
+    /* ===== Animation level overrides ===== */
+    :root[data-anim='light'] .lens-pulse-bar::after,
+    :root[data-anim='light'] .skeleton {
+      animation-duration: 3s;
+    }
+    :root[data-anim='off'] *, :root[data-anim='off'] *::before, :root[data-anim='off'] *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+    :root[data-anim='off'] body::before, :root[data-anim='off'] body::after { display: none; }
+
+    /* ===== Reading mode + font size ===== */
+    :root[data-reading='true'] body { font-family: 'Georgia', 'Iowan Old Style', 'Times New Roman', serif; line-height: 1.7; }
+    :root[data-reading='true'] .glass { backdrop-filter: none; }
+    :root[data-font='small'] body { font-size: 14px; }
+    :root[data-font='normal'] body { font-size: 15px; }
+    :root[data-font='large'] body { font-size: 17px; }
+    :root[data-font='xlarge'] body { font-size: 19px; }
+    :root[data-compact='true'] .card-pad { padding: 12px; }
+    :root[data-compact='true'] .stack-md > * + * { margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div id="app-shell">
+    <!-- @region:topbar --><header id="topbar"></header><!-- @endregion:topbar -->
+    <!-- @region:sidebar --><aside id="sidebar"></aside><!-- @endregion:sidebar -->
+    <main id="view-host" aria-live="polite">
+      <!-- @region:view-dashboard --><section data-view="dashboard" hidden></section><!-- @endregion:view-dashboard -->
+      <!-- @region:view-clients --><section data-view="clients" hidden></section><!-- @endregion:view-clients -->
+      <!-- @region:view-bookings --><section data-view="bookings" hidden></section><!-- @endregion:view-bookings -->
+      <!-- @region:view-shoots --><section data-view="shoots" hidden></section><!-- @endregion:view-shoots -->
+      <!-- @region:view-editing --><section data-view="editing" hidden></section><!-- @endregion:view-editing -->
+      <!-- @region:view-albums --><section data-view="albums" hidden></section><!-- @endregion:view-albums -->
+      <!-- @region:view-delivery --><section data-view="delivery" hidden></section><!-- @endregion:view-delivery -->
+      <!-- @region:view-payments --><section data-view="payments" hidden></section><!-- @endregion:view-payments -->
+      <!-- @region:view-packages --><section data-view="packages" hidden></section><!-- @endregion:view-packages -->
+      <!-- @region:view-team --><section data-view="team" hidden></section><!-- @endregion:view-team -->
+      <!-- @region:view-messages --><section data-view="messages" hidden></section><!-- @endregion:view-messages -->
+      <!-- @region:view-insights --><section data-view="insights" hidden></section><!-- @endregion:view-insights -->
+      <!-- @region:view-settings --><section data-view="settings"></section><!-- @endregion:view-settings -->
+      <!-- @region:view-proof --><section data-view="proof" hidden></section><!-- @endregion:view-proof -->
+    </main>
+  </div>
+  <!-- @region:bottom-nav --><nav id="bottom-nav"></nav><!-- @endregion:bottom-nav -->
+  <!-- @region:fab --><button id="fab" class="fab" aria-label="Quick action"></button><!-- @endregion:fab -->
+  <!-- @region:more-sheet --><div id="more-sheet" class="bottom-sheet" hidden></div><!-- @endregion:more-sheet -->
+  <!-- @region:assistant --><div id="lens-assistant" hidden></div><!-- @endregion:assistant -->
+  <!-- @region:modals --><div id="modal-root"></div><!-- @endregion:modals -->
+  <!-- @region:toast --><div id="toast-stack" class="toast-stack" aria-live="polite"></div><!-- @endregion:toast -->
+
+  <script type="application/javascript">
+  (function () {
+    'use strict';
+    var StudioOS = window.StudioOS = window.StudioOS || {};
+
+    // @region:js-utils
+    var Utils = {};
+    Utils.$ = function (sel, root) { return (root || document).querySelector(sel); };
+    Utils.$$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+    Utils.debounce = function (fn, wait) {
+      wait = wait == null ? 250 : wait;
+      var t = null;
+      return function () {
+        var ctx = this, args = arguments;
+        if (t) clearTimeout(t);
+        t = setTimeout(function () { fn.apply(ctx, args); }, wait);
+      };
+    };
+    Utils.throttle = function (fn, wait) {
+      wait = wait == null ? 100 : wait;
+      var last = 0, queued = null;
+      return function () {
+        var now = Date.now(), ctx = this, args = arguments;
+        if (now - last >= wait) {
+          last = now;
+          fn.apply(ctx, args);
+        } else {
+          if (queued) clearTimeout(queued);
+          queued = setTimeout(function () { last = Date.now(); fn.apply(ctx, args); }, wait - (now - last));
+        }
+      };
+    };
+    Utils.escapeHTML = function (s) {
+      if (s == null) return '';
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    };
+    Utils.uid = function (prefix) {
+      prefix = prefix || 'ID';
+      var rand = Math.random().toString(36).slice(2, 8).toUpperCase();
+      var ts = Date.now().toString(36).slice(-4).toUpperCase();
+      return prefix + '-' + ts + rand;
+    };
+    Utils.todayISO = function () {
+      var d = new Date();
+      var m = String(d.getMonth() + 1).padStart(2, '0');
+      var dd = String(d.getDate()).padStart(2, '0');
+      return d.getFullYear() + '-' + m + '-' + dd;
+    };
+    Utils.formatDate = function (iso, opts) {
+      if (!iso) return '';
+      var d = (iso instanceof Date) ? iso : new Date(iso);
+      if (isNaN(d.getTime())) return String(iso);
+      try {
+        return d.toLocaleDateString(undefined, opts || { year: 'numeric', month: 'short', day: '2-digit' });
+      } catch (e) {
+        return d.toISOString().slice(0, 10);
+      }
+    };
+    Utils.formatINR = function (amount) {
+      var n = Number(amount) || 0;
+      try {
+        return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
+      } catch (e) {
+        return '\u20B9' + n.toFixed(0);
+      }
+    };
+    Utils.formatCurrency = function (amount, code) {
+      code = code || 'INR';
+      var defs = (StudioOS.CURRENCIES || {});
+      var def = defs[code] || { code: code, locale: 'en-IN', symbol: '' };
+      var n = Number(amount) || 0;
+      try {
+        return new Intl.NumberFormat(def.locale, { style: 'currency', currency: def.code, maximumFractionDigits: 0 }).format(n);
+      } catch (e) {
+        return (def.symbol || '') + n.toFixed(0);
+      }
+    };
+    Utils.confirmDialog = function (message) {
+      return new Promise(function (resolve) {
+        var root = document.getElementById('modal-root') || document.body;
+        var back = document.createElement('div');
+        back.className = 'modal-backdrop';
+        back.innerHTML = '<div class="modal" role="dialog" aria-modal="true">' +
+          '<h3>Please confirm</h3>' +
+          '<p style="color:var(--muted);margin-bottom:16px">' + Utils.escapeHTML(message) + '</p>' +
+          '<div class="row" style="justify-content:flex-end">' +
+          '<button class="btn btn-ghost" data-act="no">Cancel</button>' +
+          '<button class="btn btn-primary" data-act="yes">Confirm</button>' +
+          '</div></div>';
+        function close(val) {
+          back.remove();
+          resolve(val);
+        }
+        back.addEventListener('click', function (e) {
+          if (e.target === back) close(false);
+        });
+        back.querySelector('[data-act="yes"]').addEventListener('click', function () { close(true); });
+        back.querySelector('[data-act="no"]').addEventListener('click', function () { close(false); });
+        root.appendChild(back);
+      });
+    };
+    Utils.copyToClipboard = function (text) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          return navigator.clipboard.writeText(String(text));
+        }
+      } catch (e) { /* fall through */ }
+      return new Promise(function (resolve) {
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = String(text);
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        } catch (e) { /* ignore */ }
+        resolve();
+      });
+    };
+    Utils.downloadBlob = function (name, blob) {
+      try {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url; a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () { a.remove(); URL.revokeObjectURL(url); }, 0);
+      } catch (e) { /* ignore */ }
+    };
+    StudioOS.Utils = Utils;
+    // shorthand
+    var $ = Utils.$, $$ = Utils.$$;
+    // @endregion:js-utils
+
+    // @region:js-currency
+    var CURRENCIES = {
+      INR: { symbol: '\u20B9', code: 'INR', locale: 'en-IN', label: 'Indian Rupee' },
+      USD: { symbol: '$',      code: 'USD', locale: 'en-US', label: 'US Dollar' },
+      EUR: { symbol: '\u20AC', code: 'EUR', locale: 'de-DE', label: 'Euro' },
+      GBP: { symbol: '\u00A3', code: 'GBP', locale: 'en-GB', label: 'British Pound' },
+      AED: { symbol: 'AED',    code: 'AED', locale: 'en-AE', label: 'UAE Dirham' }
+    };
+    function fmtMoney(n) {
+      var code = (StudioOS.Store && StudioOS.Store.get('studioos_settings').currency) || 'INR';
+      return Utils.formatCurrency(n, code);
+    }
+    StudioOS.CURRENCIES = CURRENCIES;
+    StudioOS.fmtMoney = fmtMoney;
+    // @endregion:js-currency
+
+    // @region:js-store
+    var STORE_KEYS = [
+      'studioos_clients',
+      'studioos_bookings',
+      'studioos_shoots',
+      'studioos_packages',
+      'studioos_team',
+      'studioos_editing',
+      'studioos_albums',
+      'studioos_deliveries',
+      'studioos_payments',
+      'studioos_expenses',
+      'studioos_messages',
+      'studioos_assets',
+      'studioos_settings',
+      'studioos_activity'
+    ];
+    var DEFAULT_SETTINGS = {
+      theme: 'midnight-lens',
+      accent: 'auto',
+      currency: 'INR',
+      sound: false,
+      soundVolume: 0.4,
+      fontSize: 'normal',
+      compact: false,
+      animation: 'full',
+      reading: false,
+      mode: 'owner',
+      studio: {
+        name: 'StudioOS',
+        owner: '',
+        phone: '',
+        email: '',
+        address: '',
+        gstin: '',
+        logoData: null,
+        logoSymbol: 'camera'
+      },
+      print: {
+        header: '',
+        footer: 'Generated by StudioOS',
+        terms: '',
+        signature: 'Authorised Signatory'
+      }
+    };
+    function defaultFor(key) {
+      if (key === 'studioos_settings') return JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+      return [];
+    }
+    var subs = {}; // key -> [cb]
+    var pendingWrites = {};
+    var writeTimer = null;
+    function flushWrites() {
+      Object.keys(pendingWrites).forEach(function (k) {
+        try {
+          localStorage.setItem(k, JSON.stringify(pendingWrites[k]));
+        } catch (e) { /* quota or unavailable */ }
+      });
+      pendingWrites = {};
+      writeTimer = null;
+    }
+    function debouncedWrite(key, value) {
+      pendingWrites[key] = value;
+      if (writeTimer) clearTimeout(writeTimer);
+      writeTimer = setTimeout(flushWrites, 120);
+    }
+    var Store = {
+      keys: STORE_KEYS,
+      DEFAULTS: DEFAULT_SETTINGS,
+      get: function (key) {
+        if (STORE_KEYS.indexOf(key) === -1) return null;
+        if (Object.prototype.hasOwnProperty.call(pendingWrites, key)) return pendingWrites[key];
+        var raw = null;
+        try { raw = localStorage.getItem(key); } catch (e) { /* ignore */ }
+        if (raw == null) return defaultFor(key);
+        try {
+          var parsed = JSON.parse(raw);
+          if (key === 'studioos_settings' && parsed && typeof parsed === 'object') {
+            // shallow merge with defaults so missing keys fall back
+            return Object.assign({}, DEFAULT_SETTINGS, parsed, {
+              studio: Object.assign({}, DEFAULT_SETTINGS.studio, parsed.studio || {}),
+              print: Object.assign({}, DEFAULT_SETTINGS.print, parsed.print || {})
+            });
+          }
+          return parsed;
+        } catch (e) {
+          return defaultFor(key);
+        }
+      },
+      set: function (key, value) {
+        if (STORE_KEYS.indexOf(key) === -1) return;
+        debouncedWrite(key, value);
+        var list = subs[key];
+        if (list) list.slice().forEach(function (cb) { try { cb(value); } catch (e) { /* ignore */ } });
+      },
+      patch: function (key, mutator) {
+        var current = Store.get(key);
+        var next = mutator(current);
+        if (next === undefined) next = current;
+        Store.set(key, next);
+        return next;
+      },
+      subscribe: function (key, cb) {
+        if (!subs[key]) subs[key] = [];
+        subs[key].push(cb);
+        return function unsubscribe() {
+          subs[key] = (subs[key] || []).filter(function (x) { return x !== cb; });
+        };
+      },
+      flush: flushWrites,
+      hydrate: function () {
+        // ensure every key exists in localStorage with a valid default
+        STORE_KEYS.forEach(function (k) {
+          var raw = null;
+          try { raw = localStorage.getItem(k); } catch (e) { /* ignore */ }
+          if (raw == null) {
+            try { localStorage.setItem(k, JSON.stringify(defaultFor(k))); } catch (e) { /* ignore */ }
+          }
+        });
+      }
+    };
+    StudioOS.Store = Store;
+    // @endregion:js-store
+
+    // @region:js-sound
+    var SoundEngine = (function () {
+      var ctx = null;
+      var muted = false;
+      function ensureCtx() {
+        if (ctx) return ctx;
+        try {
+          var Ctor = window.AudioContext || window.webkitAudioContext;
+          if (!Ctor) return null;
+          ctx = new Ctor();
+        } catch (e) { ctx = null; }
+        return ctx;
+      }
+      function init() {
+        ensureCtx();
+        if (ctx && ctx.state === 'suspended' && ctx.resume) {
+          try { ctx.resume(); } catch (e) { /* ignore */ }
+        }
+      }
+      // Lazy bind: first user gesture wakes the AudioContext.
+      function attachGestureUnlock() {
+        var unlock = function () {
+          init();
+          window.removeEventListener('pointerdown', unlock);
+          window.removeEventListener('keydown', unlock);
+          window.removeEventListener('touchstart', unlock);
+        };
+        window.addEventListener('pointerdown', unlock, { passive: true });
+        window.addEventListener('keydown', unlock);
+        window.addEventListener('touchstart', unlock, { passive: true });
+      }
+      function setMuted(v) { muted = !!v; }
+      function settings() {
+        var s = (StudioOS.Store && StudioOS.Store.get('studioos_settings')) || DEFAULT_SETTINGS;
+        return s;
+      }
+      function envelope(type) {
+        // type -> {wave, freqStart, freqEnd, duration, peak}
+        switch (type) {
+          case 'save':    return { wave: 'sine',     f0: 540, f1: 760, dur: 0.10, peak: 0.18 };
+          case 'success': return { wave: 'triangle', f0: 660, f1: 980, dur: 0.18, peak: 0.22 };
+          case 'error':   return { wave: 'sawtooth', f0: 320, f1: 180, dur: 0.22, peak: 0.22 };
+          case 'alert':   return { wave: 'square',   f0: 720, f1: 720, dur: 0.10, peak: 0.18 };
+          case 'message': return { wave: 'sine',     f0: 880, f1: 660, dur: 0.10, peak: 0.16 };
+          case 'shutter': return { wave: 'square',   f0: 180, f1: 90,  dur: 0.06, peak: 0.30 };
+          case 'focus':   return { wave: 'sine',     f0: 440, f1: 880, dur: 0.08, peak: 0.16 };
+          case 'payment': return { wave: 'triangle', f0: 520, f1: 1040, dur: 0.22, peak: 0.24 };
+          case 'export':  return { wave: 'sine',     f0: 600, f1: 800, dur: 0.14, peak: 0.20 };
+          default:        return { wave: 'sine',     f0: 600, f1: 600, dur: 0.10, peak: 0.16 };
+        }
+      }
+      function beep(type) {
+        if (muted) return;
+        var s = settings();
+        if (!s.sound) return;
+        var ac = ensureCtx();
+        if (!ac || typeof ac.createOscillator !== 'function') return;
+        try {
+          var env = envelope(type);
+          var now = ac.currentTime;
+          var osc = ac.createOscillator();
+          var gain = ac.createGain();
+          var vol = Math.max(0, Math.min(1, Number(s.soundVolume) || 0.4));
+          osc.type = env.wave;
+          osc.frequency.setValueAtTime(env.f0, now);
+          osc.frequency.linearRampToValueAtTime(env.f1, now + env.dur);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(env.peak * vol, now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + env.dur);
+          osc.connect(gain).connect(ac.destination);
+          osc.start(now);
+          osc.stop(now + env.dur + 0.02);
+        } catch (e) { /* swallow */ }
+      }
+      attachGestureUnlock();
+      return {
+        init: init,
+        beep: beep,
+        setMuted: setMuted,
+        get muted() { return muted; }
+      };
+    })();
+    StudioOS.SoundEngine = SoundEngine;
+    // @endregion:js-sound
+
+    // @region:js-toast
+    var TOAST_KIND_TO_BEEP = {
+      info: 'message',
+      success: 'success',
+      error: 'error',
+      warning: 'alert'
+    };
+    function toast(opts) {
+      opts = opts || {};
+      var stack = document.getElementById('toast-stack');
+      if (!stack) return null;
+      // cap at 5
+      while (stack.children.length >= 5) {
+        stack.removeChild(stack.firstChild);
+      }
+      var el = document.createElement('div');
+      el.className = 'toast kind-' + (opts.kind || 'info');
+      el.setAttribute('role', 'status');
+      var title = Utils.escapeHTML(opts.title || '');
+      var body = Utils.escapeHTML(opts.body || '');
+      el.innerHTML = (title ? '<div class="toast-title">' + title + '</div>' : '') +
+                     (body  ? '<div class="toast-body">'  + body  + '</div>' : '');
+      var dismiss = function () {
+        if (!el.parentNode) return;
+        el.classList.add('leaving');
+        setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 220);
+      };
+      el.addEventListener('click', dismiss);
+      stack.appendChild(el);
+      var timeout = opts.timeout == null ? 2400 : opts.timeout;
+      if (timeout > 0) setTimeout(dismiss, timeout);
+      try { SoundEngine.beep(TOAST_KIND_TO_BEEP[opts.kind] || 'message'); } catch (e) { /* ignore */ }
+      return el;
+    }
+    StudioOS.toast = toast;
+    // @endregion:js-toast
+
+    // @region:js-router
+    var VIEW_IDS = ['dashboard','clients','bookings','shoots','editing','albums','delivery','payments','packages','team','messages','insights','settings','proof'];
+    var Router = (function () {
+      var current = null;
+      var history = [];
+      function viewSection(name) {
+        return document.querySelector('section[data-view="' + name + '"]');
+      }
+      function go(view) {
+        if (VIEW_IDS.indexOf(view) === -1) view = 'dashboard';
+        VIEW_IDS.forEach(function (v) {
+          var sec = viewSection(v);
+          if (!sec) return;
+          if (v === view) sec.removeAttribute('hidden');
+          else sec.setAttribute('hidden', '');
+        });
+        if (current && current !== view) history.push(current);
+        current = view;
+        try {
+          if (location.hash !== '#/' + view) {
+            history && (history.length); // no-op to avoid linter
+            location.hash = '#/' + view;
+          }
+        } catch (e) { /* ignore */ }
+        // update active highlights
+        Utils.$$('#sidebar .nav-item').forEach(function (b) {
+          if (b.dataset.view === view) b.setAttribute('aria-current', 'page');
+          else b.removeAttribute('aria-current');
+        });
+        Utils.$$('#bottom-nav .nav-tab').forEach(function (b) {
+          if (b.dataset.view === view) b.setAttribute('aria-current', 'page');
+          else b.removeAttribute('aria-current');
+        });
+        try {
+          window.dispatchEvent(new CustomEvent('view:enter', { detail: { view: view } }));
+        } catch (e) { /* ignore */ }
+        try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) { /* ignore */ }
+      }
+      function fromHash() {
+        var h = (location.hash || '').replace(/^#\/?/, '');
+        return VIEW_IDS.indexOf(h) === -1 ? 'dashboard' : h;
+      }
+      window.addEventListener('hashchange', function () { go(fromHash()); });
+      return { go: go, get current() { return current; }, history: history, VIEW_IDS: VIEW_IDS, fromHash: fromHash };
+    })();
+    StudioOS.Router = Router;
+    // @endregion:js-router
+
+    // @region:js-theme
+    var THEMES = ['midnight-lens','golden-wedding','neon-studio','film-noir','sunset-shoot','bridal-pearl','forest-frame','reading-mode'];
+    function applyTheme(name) {
+      if (THEMES.indexOf(name) === -1) name = 'midnight-lens';
+      document.documentElement.setAttribute('data-theme', name);
+    }
+    function applyAnimation(level) {
+      if (['full','light','off'].indexOf(level) === -1) level = 'full';
+      document.documentElement.setAttribute('data-anim', level);
+    }
+    function applyReading(on) {
+      document.documentElement.setAttribute('data-reading', on ? 'true' : 'false');
+    }
+    function applyFontSize(size) {
+      if (['small','normal','large','xlarge'].indexOf(size) === -1) size = 'normal';
+      document.documentElement.setAttribute('data-font', size);
+    }
+    function applyCompact(on) {
+      document.documentElement.setAttribute('data-compact', on ? 'true' : 'false');
+    }
+    StudioOS.Theme = { applyTheme: applyTheme, applyAnimation: applyAnimation, applyReading: applyReading, applyFontSize: applyFontSize, applyCompact: applyCompact, THEMES: THEMES };
+    // @endregion:js-theme
+
+    // @region:js-backup
+    var Backup = {};
+    Backup.exportJSON = function () {
+      var bundle = { schemaVersion: 1, exportedAt: new Date().toISOString(), data: {} };
+      STORE_KEYS.forEach(function (k) { bundle.data[k] = Store.get(k); });
+      var blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+      Utils.downloadBlob('studioos-backup-' + Utils.todayISO() + '.json', blob);
+      toast({ kind: 'success', title: 'Backup exported', body: 'JSON file saved to downloads.' });
+      try { SoundEngine.beep('export'); } catch (e) { /* ignore */ }
+    };
+    Backup.importJSON = function (file) {
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        var parsed = null;
+        try { parsed = JSON.parse(reader.result); } catch (e) {
+          toast({ kind: 'error', title: 'Import failed', body: 'File is not valid JSON.' });
+          return;
+        }
+        if (!parsed || parsed.schemaVersion !== 1 || !parsed.data) {
+          toast({ kind: 'error', title: 'Import failed', body: 'Unsupported backup schema.' });
+          return;
+        }
+        Backup.openImportPreview(parsed.data);
+      };
+      reader.onerror = function () {
+        toast({ kind: 'error', title: 'Import failed', body: 'Could not read file.' });
+      };
+      reader.readAsText(file);
+    };
+    Backup.openImportPreview = function (data) {
+      var root = document.getElementById('modal-root') || document.body;
+      var counts = STORE_KEYS.map(function (k) {
+        var v = data[k];
+        var n = Array.isArray(v) ? v.length : (v && typeof v === 'object' ? 1 : 0);
+        return { key: k, count: n };
+      });
+      var rows = counts.map(function (c) {
+        return '<tr><td style="padding:6px 10px;color:var(--muted)">' + Utils.escapeHTML(c.key) + '</td>' +
+               '<td style="padding:6px 10px;text-align:right;font-weight:600">' + c.count + '</td></tr>';
+      }).join('');
+      var back = document.createElement('div');
+      back.className = 'modal-backdrop';
+      back.innerHTML = '<div class="modal" role="dialog" aria-modal="true">' +
+        '<h3>Import preview</h3>' +
+        '<p>Choose how to apply this backup. Replace overwrites every key. Merge appends list items.</p>' +
+        '<table style="width:100%;border-collapse:collapse;margin-bottom:14px">' + rows + '</table>' +
+        '<div class="row" style="justify-content:flex-end">' +
+        '<button class="btn btn-ghost" data-act="cancel">Cancel</button>' +
+        '<button class="btn" data-act="merge">Merge</button>' +
+        '<button class="btn btn-primary" data-act="replace">Replace All</button>' +
+        '</div></div>';
+      function close() { back.remove(); }
+      back.addEventListener('click', function (e) { if (e.target === back) close(); });
+      back.querySelector('[data-act="cancel"]').addEventListener('click', close);
+      back.querySelector('[data-act="replace"]').addEventListener('click', function () {
+        Backup.applyReplace(data); close();
+      });
+      back.querySelector('[data-act="merge"]').addEventListener('click', function () {
+        Backup.applyMerge(data); close();
+      });
+      root.appendChild(back);
+    };
+    Backup.applyReplace = function (data) {
+      STORE_KEYS.forEach(function (k) {
+        if (Object.prototype.hasOwnProperty.call(data, k)) Store.set(k, data[k]);
+      });
+      Store.flush();
+      toast({ kind: 'success', title: 'Backup restored', body: 'All data replaced.' });
+    };
+    Backup.applyMerge = function (data) {
+      STORE_KEYS.forEach(function (k) {
+        var incoming = data[k];
+        if (incoming == null) return;
+        if (k === 'studioos_settings') {
+          var cur = Store.get(k);
+          Store.set(k, Object.assign({}, cur, incoming));
+          return;
+        }
+        if (Array.isArray(incoming)) {
+          var current = Store.get(k) || [];
+          if (!Array.isArray(current)) current = [];
+          var seen = {};
+          current.forEach(function (it) { if (it && it.id) seen[it.id] = true; });
+          var merged = current.slice();
+          incoming.forEach(function (it) {
+            if (!it || typeof it !== 'object') return;
+            var copy = Object.assign({}, it);
+            if (!copy.id || seen[copy.id]) copy.id = Utils.uid('IMP');
+            seen[copy.id] = true;
+            merged.push(copy);
+          });
+          Store.set(k, merged);
+        }
+      });
+      Store.flush();
+      toast({ kind: 'success', title: 'Backup merged', body: 'Items appended to your data.' });
+    };
+    Backup.clearAll = function () {
+      Utils.confirmDialog('Clear ALL StudioOS data? This cannot be undone.').then(function (ok) {
+        if (!ok) return;
+        Utils.confirmDialog('Really clear everything? Type confirm in your head and click again.').then(function (ok2) {
+          if (!ok2) return;
+          STORE_KEYS.forEach(function (k) {
+            try { localStorage.removeItem(k); } catch (e) { /* ignore */ }
+          });
+          Store.hydrate();
+          toast({ kind: 'warning', title: 'Data cleared', body: 'All studio data removed.' });
+        });
+      });
+    };
+    Backup.resetDemo = function () {
+      Utils.confirmDialog('Reset to demo data? Existing data will be replaced.').then(function (ok) {
+        if (!ok) return;
+        if (StudioOS.Demo && StudioOS.Demo.generate) {
+          StudioOS.Demo.generate();
+          toast({ kind: 'success', title: 'Demo loaded', body: 'Sample studio data is ready.' });
+        }
+      });
+    };
+    StudioOS.Backup = Backup;
+    // @endregion:js-backup
+
+    // @region:js-demo
+    var Demo = (function () {
+      var firstNames = ['Aarav','Vivaan','Aditya','Vihaan','Arjun','Sai','Reyansh','Krishna','Ishaan','Shaurya','Atharv','Advik','Pranav','Dhruv','Kabir','Aanya','Aadhya','Diya','Saanvi','Pari','Anika','Myra','Riya','Kiara','Ira','Sara','Tara','Meera','Avni','Anaya','Rohan','Karan','Vikram','Nikhil','Aman','Rahul','Siddharth','Manish','Suresh','Rakesh'];
+      var lastNames = ['Sharma','Verma','Patel','Gupta','Reddy','Iyer','Nair','Singh','Khan','Mehta','Joshi','Kapoor','Malhotra','Shah','Desai','Bansal','Aggarwal','Chopra','Bhatt','Rao','Pillai','Menon','Naidu','Das','Bose'];
+      var cities = ['Mumbai','Delhi','Bengaluru','Hyderabad','Chennai','Kolkata','Pune','Ahmedabad','Jaipur','Lucknow','Chandigarh','Indore','Surat','Kochi','Coimbatore'];
+      var packages = [
+        { id: 'PKG-WED1', name: 'Wedding Classic', kind: 'Wedding', price: 75000 },
+        { id: 'PKG-WED2', name: 'Wedding Signature', kind: 'Wedding', price: 125000 },
+        { id: 'PKG-PV1', name: 'Photo + Video Premier', kind: 'Photo+Video', price: 180000 },
+        { id: 'PKG-ENG1', name: 'Engagement Essentials', kind: 'Engagement', price: 18000 },
+        { id: 'PKG-PRE1', name: 'Pre-Wedding Day Out', kind: 'Pre-wedding', price: 35000 },
+        { id: 'PKG-BDAY1', name: 'Birthday Bright', kind: 'Birthday', price: 5500 },
+        { id: 'PKG-PASS1', name: 'Passport Quick', kind: 'Passport', price: 250 },
+        { id: 'PKG-ALB1', name: 'Album Gold 30pg', kind: 'Album', price: 18000 },
+        { id: 'PKG-DRN1', name: 'Drone Aerial Add-on', kind: 'Drone', price: 12000 },
+        { id: 'PKG-MAT1', name: 'Maternity Glow', kind: 'Maternity', price: 14000 }
+      ];
+      function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+      function rand(min, max) { return Math.floor(min + Math.random() * (max - min + 1)); }
+      function randDate(daysFromToday) {
+        var d = new Date();
+        d.setDate(d.getDate() + daysFromToday);
+        return d.toISOString().slice(0, 10);
+      }
+      function priceFor(kind) {
+        switch (kind) {
+          case 'Wedding': return rand(25000, 150000);
+          case 'Photo+Video': return rand(50000, 300000);
+          case 'Engagement': return rand(8000, 25000);
+          case 'Pre-wedding': return rand(15000, 60000);
+          case 'Birthday': return rand(2000, 8000);
+          case 'Passport': return rand(100, 300);
+          case 'Album': return rand(5000, 30000);
+          case 'Drone': return rand(5000, 25000);
+          case 'Maternity': return rand(8000, 22000);
+          default: return rand(5000, 25000);
+        }
+      }
+      function makeClients(n) {
+        var out = [];
+        for (var i = 0; i < n; i++) {
+          var f = pick(firstNames), l = pick(lastNames), city = pick(cities);
+          out.push({
+            id: Utils.uid('CL'),
+            name: f + ' ' + l,
+            phone: '+91 ' + rand(70, 99) + '' + rand(10000000, 99999999),
+            email: (f + '.' + l).toLowerCase() + '@example.com',
+            city: city,
+            tags: [pick(['VIP','Referral','Walk-in','Repeat','Cold lead'])],
+            createdAt: randDate(-rand(1, 240))
+          });
+        }
+        return out;
+      }
+      function makeBookings(clients, n) {
+        var out = [];
+        for (var i = 0; i < n; i++) {
+          var client = pick(clients);
+          var pkg = pick(packages);
+          var price = priceFor(pkg.kind);
+          var status = pick(['Inquiry','Confirmed','In Progress','Completed','Cancelled']);
+          var dt = randDate(rand(-90, 90));
+          out.push({
+            id: Utils.uid('BK'),
+            clientId: client.id,
+            clientName: client.name,
+            packageId: pkg.id,
+            packageName: pkg.name,
+            kind: pkg.kind,
+            price: price,
+            advance: Math.round(price * (Math.random() * 0.5 + 0.1)),
+            date: dt,
+            venue: pick(cities) + ' venue',
+            status: status,
+            notes: ''
+          });
+        }
+        return out;
+      }
+      function makeFromBookings(bookings, n, prefix, build) {
+        var out = [];
+        for (var i = 0; i < n && bookings.length > 0; i++) {
+          var b = bookings[i % bookings.length];
+          out.push(build(b, i, prefix));
+        }
+        return out;
+      }
+      function generate() {
+        var clients = makeClients(30);
+        var bookings = makeBookings(clients, 45);
+        var shoots = makeFromBookings(bookings, 25, 'SH', function (b) {
+          return {
+            id: Utils.uid('SH'),
+            bookingId: b.id,
+            clientName: b.clientName,
+            date: b.date,
+            kind: b.kind,
+            location: b.venue,
+            crew: [pick(firstNames), pick(firstNames)],
+            status: pick(['Scheduled','In Progress','Wrapped','Cancelled'])
+          };
+        });
+        var editing = makeFromBookings(bookings, 35, 'ED', function (b) {
+          return {
+            id: Utils.uid('ED'),
+            bookingId: b.id,
+            clientName: b.clientName,
+            assignee: pick(firstNames),
+            stage: pick(['Cull','Color','Retouch','Review','QC','Done']),
+            due: randDate(rand(1, 21)),
+            count: rand(80, 1200)
+          };
+        });
+        var albums = makeFromBookings(bookings, 15, 'AL', function (b) {
+          return {
+            id: Utils.uid('AL'),
+            bookingId: b.id,
+            clientName: b.clientName,
+            pages: pick([20, 24, 30, 36, 40, 60]),
+            material: pick(['Velvet','Leather','Acrylic','Pearl']),
+            status: pick(['Designing','Approved','Printing','Delivered'])
+          };
+        });
+        var deliveries = makeFromBookings(bookings, 20, 'DL', function (b) {
+          return {
+            id: Utils.uid('DL'),
+            bookingId: b.id,
+            clientName: b.clientName,
+            channel: pick(['Pendrive','Online Gallery','Hard Drive','WhatsApp']),
+            status: pick(['Pending','Ready','Shipped','Delivered']),
+            date: randDate(rand(-15, 30))
+          };
+        });
+        var payments = makeFromBookings(bookings, 30, 'PM', function (b) {
+          return {
+            id: Utils.uid('PM'),
+            bookingId: b.id,
+            clientName: b.clientName,
+            amount: rand(2000, b.price || 50000),
+            method: pick(['UPI','Cash','Bank Transfer','Card']),
+            date: randDate(rand(-60, 5)),
+            status: pick(['Received','Pending','Refunded'])
+          };
+        });
+        var team = [];
+        for (var t = 0; t < 8; t++) {
+          team.push({
+            id: Utils.uid('TM'),
+            name: pick(firstNames) + ' ' + pick(lastNames),
+            role: pick(['Lead Photographer','Second Shooter','Cinematographer','Editor','Album Designer','Drone Pilot','Coordinator','Retoucher']),
+            phone: '+91 ' + rand(70, 99) + '' + rand(10000000, 99999999),
+            rate: rand(2500, 15000)
+          });
+        }
+        var messages = [];
+        for (var m = 0; m < 12; m++) {
+          var c = pick(clients);
+          messages.push({
+            id: Utils.uid('MS'),
+            clientId: c.id,
+            clientName: c.name,
+            channel: pick(['WhatsApp','Email','Call','In-person']),
+            date: randDate(rand(-30, 1)),
+            preview: pick(['Asked for date change.','Selected album cover.','Requested invoice.','Loved the highlights reel.','Wants drone add-on.','Confirmed payment.','Asked for delivery ETA.','Sharing reference photos.'])
+          });
+        }
+        var expenses = [];
+        for (var e = 0; e < 8; e++) {
+          expenses.push({
+            id: Utils.uid('EX'),
+            category: pick(['Travel','Equipment','Studio Rent','Software','Props','Crew Meals','Storage','Marketing']),
+            amount: rand(800, 35000),
+            date: randDate(rand(-45, 0)),
+            note: ''
+          });
+        }
+        Store.set('studioos_clients', clients);
+        Store.set('studioos_bookings', bookings);
+        Store.set('studioos_shoots', shoots);
+        Store.set('studioos_editing', editing);
+        Store.set('studioos_albums', albums);
+        Store.set('studioos_deliveries', deliveries);
+        Store.set('studioos_payments', payments);
+        Store.set('studioos_packages', packages);
+        Store.set('studioos_team', team);
+        Store.set('studioos_messages', messages);
+        Store.set('studioos_expenses', expenses);
+        Store.set('studioos_assets', []);
+        Store.set('studioos_activity', [{ id: Utils.uid('AC'), kind: 'demo', date: new Date().toISOString(), text: 'Loaded demo data' }]);
+        Store.flush();
+      }
+      return { generate: generate };
+    })();
+    StudioOS.Demo = Demo;
+    // @endregion:js-demo
+
+    // @region:js-firstlaunch
+    var FirstLaunch = {};
+    FirstLaunch.run = function () {
+      var s = Store.get('studioos_settings');
+      if (s && s.firstLaunch === false) return;
+      var root = document.getElementById('modal-root') || document.body;
+      var back = document.createElement('div');
+      back.className = 'modal-backdrop';
+      back.innerHTML = '<div class="modal" role="dialog" aria-modal="true">' +
+        '<h3>Welcome to StudioOS</h3>' +
+        '<p>Would you like to load a demo studio (clients, bookings, payments, etc.) to explore? You can clear it any time from Settings.</p>' +
+        '<div class="row" style="justify-content:flex-end;margin-top:14px">' +
+        '<button class="btn" data-act="empty">No, start empty</button>' +
+        '<button class="btn btn-primary" data-act="demo">Yes, load demo</button>' +
+        '</div></div>';
+      function finish(loadDemo) {
+        if (loadDemo) Demo.generate();
+        Store.patch('studioos_settings', function (cur) {
+          var next = Object.assign({}, cur || {}, { firstLaunch: false });
+          return next;
+        });
+        Store.flush();
+        back.remove();
+        if (loadDemo) toast({ kind: 'success', title: 'Demo studio loaded', body: 'Tap around to explore.' });
+        else toast({ kind: 'info', title: 'Empty studio', body: 'Start adding clients from the sidebar.' });
+        if (StudioOS.Shell && StudioOS.Shell.render) StudioOS.Shell.render();
+        if (StudioOS.SettingsView && StudioOS.SettingsView.render) StudioOS.SettingsView.render();
+      }
+      back.querySelector('[data-act="demo"]').addEventListener('click', function () { finish(true); });
+      back.querySelector('[data-act="empty"]').addEventListener('click', function () { finish(false); });
+      root.appendChild(back);
+    };
+    StudioOS.FirstLaunch = FirstLaunch;
+    // @endregion:js-firstlaunch
+
+    // @region:js-modules
+    // Reserved for future feature modules. Subsequent features insert their js-NAME
+    // sub-regions just above the closing marker that follows this comment.
+    // @endregion:js-modules
+
+    // @region:js-settings-view
+    var SettingsView = {};
+    var LOGO_SYMBOLS = ['camera','aperture','film','image','focus','zap','star','heart'];
+    SettingsView.render = function () {
+      var sec = document.querySelector('section[data-view="settings"]');
+      if (!sec) return;
+      var s = Store.get('studioos_settings');
+      var themes = StudioOS.Theme.THEMES;
+      var themeTiles = themes.map(function (t) {
+        var cls = 'theme-tile' + (s.theme === t ? ' active' : '');
+        var swatch = '<div class="theme-swatch" data-tswatch="' + t + '"></div>';
+        return '<button type="button" class="' + cls + '" data-theme-pick="' + t + '">' +
+          swatch +
+          '<div style="font-weight:700">' + Utils.escapeHTML(t.replace(/-/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); })) + '</div>' +
+          '<div style="color:var(--muted);font-size:12px">' + Utils.escapeHTML(t) + '</div>' +
+          '</button>';
+      }).join('');
+      var currencyOpts = Object.keys(CURRENCIES).map(function (k) {
+        var sel = (s.currency === k) ? ' selected' : '';
+        return '<option value="' + k + '"' + sel + '>' + k + ' \u00B7 ' + Utils.escapeHTML(CURRENCIES[k].label) + '</option>';
+      }).join('');
+      var symbolBtns = LOGO_SYMBOLS.map(function (sym) {
+        var active = (s.studio.logoSymbol === sym) ? ' style="border-color:var(--accent);box-shadow:var(--glow)"' : '';
+        return '<button type="button" class="btn" data-logo-symbol="' + sym + '"' + active + '>' + Utils.escapeHTML(sym) + '</button>';
+      }).join(' ');
+      var soundButtons = ['save','success','error','alert','message','shutter','focus','payment','export'].map(function (k) {
+        return '<button type="button" class="btn" data-test-sound="' + k + '">' + Utils.escapeHTML(k) + '</button>';
+      }).join(' ');
+
+      sec.innerHTML =
+        '<h1>Settings</h1>' +
+        '<div class="grid-2 stack-md">' +
+          // Studio profile
+          '<div class="glass card-pad" data-card="profile">' +
+            '<h2>Studio Profile</h2>' +
+            '<div class="grid-2">' +
+              field('text', 'studio.name', 'Studio name', s.studio.name) +
+              field('text', 'studio.owner', 'Owner', s.studio.owner) +
+              field('tel',  'studio.phone', 'Phone', s.studio.phone) +
+              field('email','studio.email', 'Email', s.studio.email) +
+              field('text', 'studio.gstin', 'GSTIN / Tax ID', s.studio.gstin) +
+              field('text', 'studio.address','Address', s.studio.address) +
+            '</div>' +
+            '<div style="margin-top:12px">' +
+              '<label style="font-size:13px;color:var(--muted)">Logo</label>' +
+              '<div class="row" style="margin-top:6px">' +
+                '<input type="file" accept="image/*" data-logo-upload>' +
+                (s.studio.logoData ? '<img src="' + Utils.escapeHTML(s.studio.logoData) + '" alt="logo" style="height:40px;border-radius:8px;border:1px solid var(--card-border)">' : '') +
+              '</div>' +
+              '<div class="row" style="margin-top:8px">' + symbolBtns + '</div>' +
+            '</div>' +
+          '</div>' +
+          // Appearance
+          '<div class="glass card-pad" data-card="appearance">' +
+            '<h2>Appearance</h2>' +
+            '<div class="grid-3">' + themeTiles + '</div>' +
+            '<div class="grid-2" style="margin-top:14px">' +
+              '<label class="field"><span>Font size</span>' +
+                '<select data-set="fontSize">' +
+                  ['small','normal','large','xlarge'].map(function (v) { return '<option value="' + v + '"' + (s.fontSize === v ? ' selected' : '') + '>' + v + '</option>'; }).join('') +
+                '</select></label>' +
+              '<label class="field"><span>Animation</span>' +
+                '<select data-set="animation">' +
+                  ['full','light','off'].map(function (v) { return '<option value="' + v + '"' + (s.animation === v ? ' selected' : '') + '>' + v + '</option>'; }).join('') +
+                '</select></label>' +
+              '<label class="field"><span>Compact mode</span>' +
+                '<select data-set="compact">' +
+                  ['false','true'].map(function (v) { return '<option value="' + v + '"' + ((String(s.compact)) === v ? ' selected' : '') + '>' + (v === 'true' ? 'On' : 'Off') + '</option>'; }).join('') +
+                '</select></label>' +
+              '<label class="field"><span>Reading mode</span>' +
+                '<select data-set="reading">' +
+                  ['false','true'].map(function (v) { return '<option value="' + v + '"' + ((String(s.reading)) === v ? ' selected' : '') + '>' + (v === 'true' ? 'On' : 'Off') + '</option>'; }).join('') +
+                '</select></label>' +
+              '<label class="field"><span>Accent</span>' +
+                '<select data-set="accent">' +
+                  ['auto','blue','pink','gold','green','orange'].map(function (v) { return '<option value="' + v + '"' + (s.accent === v ? ' selected' : '') + '>' + v + '</option>'; }).join('') +
+                '</select></label>' +
+            '</div>' +
+          '</div>' +
+          // Sound
+          '<div class="glass card-pad" data-card="sound">' +
+            '<h2>Sound</h2>' +
+            '<label class="field"><span>Master sound</span>' +
+              '<select data-set="sound">' +
+                '<option value="false"' + (!s.sound ? ' selected' : '') + '>Off</option>' +
+                '<option value="true"'  + ( s.sound ? ' selected' : '') + '>On</option>' +
+              '</select></label>' +
+            '<label class="field" style="margin-top:10px"><span>Volume</span>' +
+              '<input type="range" min="0" max="1" step="0.05" value="' + Number(s.soundVolume || 0.4) + '" data-set="soundVolume"></label>' +
+            '<div class="row" style="margin-top:10px;flex-wrap:wrap">' + soundButtons + '</div>' +
+          '</div>' +
+          // Currency
+          '<div class="glass card-pad" data-card="currency">' +
+            '<h2>Currency</h2>' +
+            '<label class="field"><span>Default currency</span>' +
+              '<select data-set="currency">' + currencyOpts + '</select>' +
+            '</label>' +
+          '</div>' +
+          // Data
+          '<div class="glass card-pad" data-card="data">' +
+            '<h2>Data</h2>' +
+            '<div class="row">' +
+              '<button class="btn btn-primary" data-act="export-json">Export JSON</button>' +
+              '<button class="btn" data-act="export-excel">Export Excel</button>' +
+              '<button class="btn" data-act="export-csv">Export CSV</button>' +
+              '<label class="btn" style="cursor:pointer">' +
+                'Import JSON<input type="file" accept="application/json" data-act="import-json" hidden>' +
+              '</label>' +
+              '<button class="btn" data-act="reset-demo">Reset Demo</button>' +
+              '<button class="btn btn-danger" data-act="clear-all">Clear All</button>' +
+            '</div>' +
+          '</div>' +
+          // Print
+          '<div class="glass card-pad" data-card="print">' +
+            '<h2>Print Settings</h2>' +
+            '<div class="grid-2">' +
+              field('text',     'print.header',    'Header line', s.print.header) +
+              field('text',     'print.signature', 'Signature line', s.print.signature) +
+              fieldArea('print.footer', 'Footer',  s.print.footer) +
+              fieldArea('print.terms',  'Terms & conditions', s.print.terms) +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+      // bind handlers
+      bindSettings(sec);
+    };
+    function field(type, path, label, value) {
+      return '<label class="field"><span>' + Utils.escapeHTML(label) + '</span>' +
+        '<input type="' + type + '" data-set="' + path + '" value="' + Utils.escapeHTML(value || '') + '"></label>';
+    }
+    function fieldArea(path, label, value) {
+      return '<label class="field"><span>' + Utils.escapeHTML(label) + '</span>' +
+        '<textarea rows="3" data-set="' + path + '">' + Utils.escapeHTML(value || '') + '</textarea></label>';
+    }
+    function setByPath(obj, path, value) {
+      var parts = path.split('.');
+      var cur = obj;
+      for (var i = 0; i < parts.length - 1; i++) {
+        if (cur[parts[i]] == null || typeof cur[parts[i]] !== 'object') cur[parts[i]] = {};
+        cur = cur[parts[i]];
+      }
+      cur[parts[parts.length - 1]] = value;
+    }
+    function coerce(value, current) {
+      if (value === 'true') return true;
+      if (value === 'false') return false;
+      if (typeof current === 'number') {
+        var n = Number(value);
+        return isNaN(n) ? current : n;
+      }
+      return value;
+    }
+    function bindSettings(sec) {
+      sec.addEventListener('input', function (ev) {
+        var t = ev.target;
+        if (!t || !t.dataset) return;
+        if (t.dataset.set) {
+          var path = t.dataset.set;
+          Store.patch('studioos_settings', function (cur) {
+            var copy = JSON.parse(JSON.stringify(cur || {}));
+            var existing = path.split('.').reduce(function (a, k) { return a == null ? a : a[k]; }, copy);
+            setByPath(copy, path, coerce(t.value, existing));
+            return copy;
+          });
+          applyLiveSetting(path, t.value);
+          try { SoundEngine.beep('save'); } catch (e) { /* ignore */ }
+        }
+      });
+      sec.addEventListener('click', function (ev) {
+        var t = ev.target;
+        if (!t || !t.dataset) return;
+        if (t.dataset.themePick) {
+          var name = t.dataset.themePick;
+          Store.patch('studioos_settings', function (cur) { return Object.assign({}, cur || {}, { theme: name }); });
+          StudioOS.Theme.applyTheme(name);
+          SettingsView.render();
+          return;
+        }
+        if (t.dataset.logoSymbol) {
+          var sym = t.dataset.logoSymbol;
+          Store.patch('studioos_settings', function (cur) {
+            var copy = JSON.parse(JSON.stringify(cur || {}));
+            copy.studio = copy.studio || {};
+            copy.studio.logoSymbol = sym;
+            return copy;
+          });
+          SettingsView.render();
+          return;
+        }
+        if (t.dataset.testSound) {
+          var prev = Store.get('studioos_settings').sound;
+          // ensure context unlock and force play once
+          SoundEngine.init();
+          if (!prev) {
+            // momentarily allow
+            Store.patch('studioos_settings', function (cur) { return Object.assign({}, cur || {}, { sound: true }); });
+            SoundEngine.beep(t.dataset.testSound);
+            Store.patch('studioos_settings', function (cur) { return Object.assign({}, cur || {}, { sound: prev }); });
+          } else {
+            SoundEngine.beep(t.dataset.testSound);
+          }
+          return;
+        }
+        if (t.dataset.act === 'export-json') Backup.exportJSON();
+        else if (t.dataset.act === 'reset-demo') Backup.resetDemo();
+        else if (t.dataset.act === 'clear-all') Backup.clearAll();
+        else if (t.dataset.act === 'export-excel' || t.dataset.act === 'export-csv') {
+          if (StudioOS.Export && StudioOS.Export[t.dataset.act === 'export-excel' ? 'excel' : 'csv']) {
+            StudioOS.Export[t.dataset.act === 'export-excel' ? 'excel' : 'csv']();
+          } else {
+            toast({ kind: 'info', title: 'Coming soon', body: 'Excel/CSV export ships with the export module.' });
+          }
+        }
+      });
+      sec.addEventListener('change', function (ev) {
+        var t = ev.target;
+        if (t && t.dataset && t.dataset.act === 'import-json') {
+          var file = t.files && t.files[0];
+          if (file) Backup.importJSON(file);
+          t.value = '';
+        }
+        if (t && t.hasAttribute && t.hasAttribute('data-logo-upload')) {
+          var f = t.files && t.files[0];
+          if (!f) return;
+          var reader = new FileReader();
+          reader.onload = function () {
+            Store.patch('studioos_settings', function (cur) {
+              var copy = JSON.parse(JSON.stringify(cur || {}));
+              copy.studio = copy.studio || {};
+              copy.studio.logoData = reader.result;
+              return copy;
+            });
+            SettingsView.render();
+            toast({ kind: 'success', title: 'Logo updated' });
+          };
+          reader.readAsDataURL(f);
+        }
+      });
+    }
+    function applyLiveSetting(path, raw) {
+      var s = Store.get('studioos_settings');
+      var T = StudioOS.Theme;
+      if (path === 'theme') T.applyTheme(s.theme);
+      else if (path === 'animation') T.applyAnimation(s.animation);
+      else if (path === 'reading') T.applyReading(!!s.reading);
+      else if (path === 'fontSize') T.applyFontSize(s.fontSize);
+      else if (path === 'compact') T.applyCompact(!!s.compact);
+      else if (path === 'currency' || path === 'mode') {
+        if (StudioOS.Shell && StudioOS.Shell.render) StudioOS.Shell.render();
+      }
+    }
+    StudioOS.SettingsView = SettingsView;
+    // @endregion:js-settings-view
+
+    // @region:js-shell
+    var Shell = {};
+    var NAV_ITEMS = [
+      { id: 'dashboard', label: 'Dashboard', icon: 'layout-dashboard' },
+      { id: 'clients',   label: 'Clients',   icon: 'users' },
+      { id: 'bookings',  label: 'Bookings',  icon: 'calendar' },
+      { id: 'shoots',    label: 'Shoots',    icon: 'camera' },
+      { id: 'editing',   label: 'Editing',   icon: 'sliders' },
+      { id: 'albums',    label: 'Albums',    icon: 'book-open' },
+      { id: 'delivery',  label: 'Delivery',  icon: 'truck' },
+      { id: 'payments',  label: 'Payments',  icon: 'wallet' },
+      { id: 'packages',  label: 'Packages',  icon: 'package' },
+      { id: 'team',      label: 'Team',      icon: 'user-check' },
+      { id: 'messages',  label: 'Messages',  icon: 'message-circle' },
+      { id: 'insights',  label: 'Insights',  icon: 'bar-chart-3' },
+      { id: 'settings',  label: 'Settings',  icon: 'settings' }
+    ];
+    var BOTTOM_NAV = [
+      { id: 'dashboard', label: 'Home',     icon: 'home' },
+      { id: 'bookings',  label: 'Bookings', icon: 'calendar' },
+      { id: 'shoots',    label: 'Shoots',   icon: 'camera' },
+      { id: 'editing',   label: 'Editing',  icon: 'sliders' },
+      { id: '__more',    label: 'More',     icon: 'menu' }
+    ];
+    function svgIconHTML(/*name*/) {
+      // Lucide is feature-detected and replaced after render. We render placeholder spans.
+      return '<span class="nav-icon" aria-hidden="true"></span>';
+    }
+    Shell.render = function () {
+      var s = Store.get('studioos_settings');
+      var topbar = document.getElementById('topbar');
+      var sidebar = document.getElementById('sidebar');
+      var bottom = document.getElementById('bottom-nav');
+      if (topbar) {
+        topbar.innerHTML =
+          '<div class="brand"><div class="brand-mark">S</div><span>' + Utils.escapeHTML(s.studio.name || 'StudioOS') + '</span></div>' +
+          '<div class="topbar-spacer"></div>' +
+          '<div class="topbar-search"><span aria-hidden="true">\u2315</span><input type="search" placeholder="Search clients, bookings, shoots..." aria-label="Search"></div>' +
+          '<span class="mode-pill" data-mode-pill>' + Utils.escapeHTML((s.mode || 'owner').toUpperCase()) + '</span>' +
+          '<button class="icon-btn" type="button" data-act="theme-cycle" aria-label="Cycle theme">\u25D0</button>' +
+          '<button class="icon-btn" type="button" data-act="sound-toggle" aria-label="Toggle sound">' + (s.sound ? '\u266B' : '\u266A') + '</button>' +
+          '<button class="icon-btn" type="button" data-act="open-assistant" aria-label="Lens assistant">?</button>';
+        topbar.addEventListener('click', topbarClick, { once: false });
+      }
+      if (sidebar) {
+        sidebar.innerHTML =
+          '<div class="brand" style="padding:6px 12px 14px"><div class="brand-mark">S</div><span>StudioOS</span></div>' +
+          '<div class="nav-section-label">Studio</div>' +
+          NAV_ITEMS.map(function (it) {
+            var cur = (StudioOS.Router && StudioOS.Router.current === it.id) ? ' aria-current="page"' : '';
+            return '<button class="nav-item" data-view="' + it.id + '" data-icon="' + it.icon + '"' + cur + '>' +
+              svgIconHTML(it.icon) + '<span>' + Utils.escapeHTML(it.label) + '</span></button>';
+          }).join('') +
+          '<div class="nav-section-label">Reference</div>' +
+          '<button class="nav-item" data-act="open-vs-diary"><span class="nav-icon" aria-hidden="true"></span><span>Diary vs StudioOS</span></button>';
+        sidebar.addEventListener('click', sidebarClick, { once: false });
+      }
+      if (bottom) {
+        bottom.innerHTML = BOTTOM_NAV.map(function (it) {
+          if (it.id === '__more') return '<button class="nav-tab" data-act="open-more">' + svgIconHTML(it.icon) + '<span>' + it.label + '</span></button>';
+          var cur = (StudioOS.Router && StudioOS.Router.current === it.id) ? ' aria-current="page"' : '';
+          return '<button class="nav-tab" data-view="' + it.id + '"' + cur + '>' + svgIconHTML(it.icon) + '<span>' + it.label + '</span></button>';
+        }).join('');
+        bottom.addEventListener('click', sidebarClick, { once: false });
+      }
+      var fab = document.getElementById('fab');
+      if (fab && !fab.dataset.bound) {
+        fab.dataset.bound = '1';
+        fab.innerHTML = '+';
+        fab.addEventListener('click', fabClick);
+      }
+      // Activate Lucide icons if the library is present
+      try {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      } catch (e) { /* ignore */ }
+    };
+    function topbarClick(e) {
+      var t = e.target.closest('[data-act]');
+      if (!t) return;
+      var act = t.dataset.act;
+      if (act === 'theme-cycle') {
+        var cur = Store.get('studioos_settings').theme;
+        var idx = StudioOS.Theme.THEMES.indexOf(cur);
+        var next = StudioOS.Theme.THEMES[(idx + 1) % StudioOS.Theme.THEMES.length];
+        Store.patch('studioos_settings', function (s) { return Object.assign({}, s, { theme: next }); });
+        StudioOS.Theme.applyTheme(next);
+        toast({ kind: 'info', title: 'Theme', body: next });
+      } else if (act === 'sound-toggle') {
+        Store.patch('studioos_settings', function (s) { return Object.assign({}, s, { sound: !s.sound }); });
+        SoundEngine.init();
+        Shell.render();
+        toast({ kind: 'info', title: 'Sound', body: Store.get('studioos_settings').sound ? 'on' : 'off' });
+      } else if (act === 'open-assistant') {
+        var node = document.getElementById('lens-assistant');
+        if (node) node.removeAttribute('hidden');
+        toast({ kind: 'info', title: 'Lens Assistant', body: 'Coming online soon.' });
+      }
+    }
+    function sidebarClick(e) {
+      var nav = e.target.closest('[data-view]');
+      if (nav && nav.dataset.view) { Router.go(nav.dataset.view); return; }
+      var act = e.target.closest('[data-act]');
+      if (!act) return;
+      if (act.dataset.act === 'open-more') openMoreSheet();
+      else if (act.dataset.act === 'open-vs-diary') {
+        toast({ kind: 'info', title: 'Diary vs StudioOS', body: 'Reference content arrives in a later release.' });
+      }
+    }
+    function openMoreSheet() {
+      var sheet = document.getElementById('more-sheet');
+      if (!sheet) return;
+      var inMain = ['dashboard','bookings','shoots','editing'];
+      var rest = NAV_ITEMS.filter(function (it) { return inMain.indexOf(it.id) === -1; });
+      sheet.innerHTML = '<h3>More</h3><div class="grid-3" style="margin-top:8px">' +
+        rest.map(function (it) {
+          return '<button class="btn" data-view="' + it.id + '">' + Utils.escapeHTML(it.label) + '</button>';
+        }).join('') + '</div>' +
+        '<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn btn-ghost" data-act="close-more">Close</button></div>';
+      sheet.removeAttribute('hidden');
+      sheet.addEventListener('click', function (ev) {
+        var v = ev.target.closest('[data-view]');
+        if (v) { Router.go(v.dataset.view); sheet.setAttribute('hidden', ''); return; }
+        var c = ev.target.closest('[data-act="close-more"]');
+        if (c) sheet.setAttribute('hidden', '');
+      }, { once: true });
+    }
+    function fabClick() {
+      var view = (StudioOS.Router && StudioOS.Router.current) || 'dashboard';
+      var evtName = 'fab:' + view;
+      try { window.dispatchEvent(new CustomEvent(evtName, { detail: { view: view } })); } catch (e) { /* ignore */ }
+      try { SoundEngine.beep('focus'); } catch (e) { /* ignore */ }
+      toast({ kind: 'info', title: 'Quick action', body: 'Form for ' + view + ' will open here.' });
+    }
+    StudioOS.Shell = Shell;
+    // @endregion:js-shell
+
+    // @region:js-boot
+    // Probe the CDN libraries once so each is feature-detected at least once at startup.
+    // Each library is wrapped in its own typeof / window.* guard; missing libraries are
+    // logged but never thrown so the app remains usable in offline / sandboxed contexts.
+    function probeCdnLibs() {
+      var status = {
+        chart:   (typeof Chart !== 'undefined'),
+        jspdf:   !!(window.jspdf && window.jspdf.jsPDF),
+        xlsx:    !!(window.XLSX),
+        lucide:  !!(window.lucide && typeof window.lucide.createIcons === 'function')
+      };
+      StudioOS.cdnStatus = status;
+      try {
+        if (!status.chart || !status.jspdf || !status.xlsx || !status.lucide) {
+          // Surface only via console; toast would be noisy on every boot.
+          if (window.console && console.info) console.info('[StudioOS] CDN libs:', status);
+        }
+      } catch (e) { /* ignore */ }
+      return status;
+    }
+    function boot() {
+      Store.hydrate();
+      var s = Store.get('studioos_settings');
+      StudioOS.Theme.applyTheme(s.theme || 'midnight-lens');
+      StudioOS.Theme.applyAnimation(s.animation || 'full');
+      StudioOS.Theme.applyReading(!!s.reading);
+      StudioOS.Theme.applyFontSize(s.fontSize || 'normal');
+      StudioOS.Theme.applyCompact(!!s.compact);
+      Shell.render();
+      SettingsView.render();
+      Router.go(Router.fromHash());
+      probeCdnLibs();
+      // re-render shell on settings updates so brand/mode pill stays accurate
+      Store.subscribe('studioos_settings', function () {
+        Shell.render();
+      });
+      // first launch confirmation
+      FirstLaunch.run();
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', boot);
+    } else {
+      boot();
+    }
+    // @endregion:js-boot
+  })();
+  </script>
+</body>
+</html>
