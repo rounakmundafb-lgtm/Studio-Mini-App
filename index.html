@@ -8175,6 +8175,528 @@
     });
     // @endregion:js-packages
 
+    // @region:js-team
+    var TEAM_ROLES = ['Photographer','Videographer','Drone Operator','Editor','Album Designer','Assistant','Album Printer','Freelancer'];
+    var TEAM_AVAILABILITY = ['Free','Busy','On Leave','Available'];
+    var TEAM_RATE_MODES = ['per day','per event'];
+    var TEAM_ROLE_COLOR = {
+      'Photographer': '#6ea8ff',
+      'Videographer': '#ffb450',
+      'Drone Operator': '#3ec0ff',
+      'Editor': '#b388ff',
+      'Album Designer': '#ff9af0',
+      'Assistant': '#9aa3c7',
+      'Album Printer': '#50c88c',
+      'Freelancer': '#ff5a6c'
+    };
+
+    var Team = {};
+    Team.state = { search: '', role: 'All' };
+
+    function defaultMember() {
+      return {
+        id: Utils.uid('TM'),
+        name: '',
+        role: 'Photographer',
+        phone: '',
+        email: '',
+        availability: 'Free',
+        availabilityMap: {},
+        rate: 0,
+        rateMode: 'per event',
+        notes: '',
+        createdAt: new Date().toISOString()
+      };
+    }
+
+    function normalizeMember(m) {
+      if (!m) return null;
+      var copy = Object.assign({}, m);
+      if (!copy.id) copy.id = Utils.uid('TM');
+      copy.name = String(copy.name || '');
+      copy.phone = String(copy.phone || '');
+      copy.email = String(copy.email || '');
+      copy.notes = String(copy.notes || '');
+      // Map legacy roles to canonical 8.
+      var role = String(copy.role || 'Freelancer');
+      if (TEAM_ROLES.indexOf(role) === -1) {
+        var lc = role.toLowerCase();
+        if (/photo/.test(lc)) role = 'Photographer';
+        else if (/cinema|video/.test(lc)) role = 'Videographer';
+        else if (/drone|pilot/.test(lc)) role = 'Drone Operator';
+        else if (/edit|retouch|colour|color/.test(lc)) role = 'Editor';
+        else if (/album.*design|design/.test(lc)) role = 'Album Designer';
+        else if (/album.*print|print/.test(lc)) role = 'Album Printer';
+        else if (/assist|coord|second/.test(lc)) role = 'Assistant';
+        else role = 'Freelancer';
+      }
+      copy.role = role;
+      if (TEAM_AVAILABILITY.indexOf(copy.availability) === -1) copy.availability = 'Free';
+      if (!copy.availabilityMap || typeof copy.availabilityMap !== 'object') copy.availabilityMap = {};
+      copy.rate = Number(copy.rate || 0) || 0;
+      if (TEAM_RATE_MODES.indexOf(copy.rateMode) === -1) copy.rateMode = 'per event';
+      return copy;
+    }
+
+    function memberAssignedBookings(member) {
+      if (!member || !member.id) return [];
+      var id = member.id;
+      var name = (member.name || '').trim();
+      return (Store.get('studioos_bookings') || []).filter(function (b) {
+        if (!b || b.status === 'Cancelled') return false;
+        var pool = [].concat(b.photographers || [], b.videographers || [], b.editors || [], b.droneOperators || [], b.assistants || []);
+        if (pool.indexOf(id) !== -1) return true;
+        if (name && Array.isArray(b.crew) && b.crew.indexOf(name) !== -1) return true;
+        return false;
+      });
+    }
+
+    function memberAssignedShoots(member) {
+      if (!member || !member.id) return [];
+      var id = member.id;
+      return (Store.get('studioos_shoots') || []).filter(function (s) {
+        if (!s) return false;
+        var pool = [].concat(s.photographers || [], s.videographers || [], s.editors || [], s.assistants || []);
+        return pool.indexOf(id) !== -1;
+      });
+    }
+
+    function memberTodayAssignments(member) {
+      var today = Utils.todayISO();
+      var bookings = memberAssignedBookings(member).filter(function (b) { return (b.eventDate || '').slice(0, 10) === today; });
+      var shoots = memberAssignedShoots(member).filter(function (s) { return (s.date || s.eventDate || '').slice(0, 10) === today; });
+      return { bookings: bookings, shoots: shoots, total: bookings.length + shoots.length };
+    }
+
+    function memberUpcomingAssignments(member) {
+      var today = Utils.todayISO();
+      return memberAssignedBookings(member)
+        .filter(function (b) { return (b.eventDate || '').slice(0, 10) >= today; })
+        .sort(function (a, b) { return String(a.eventDate || '').localeCompare(String(b.eventDate || '')); });
+    }
+
+    // Heuristic: for editors/assistants, payment due = (delivered assignments) - (paid expenses linked
+    // to those bookings with the matching category and member id/name in notes), times rate.
+    function memberPaymentDue(member) {
+      if (!member) return 0;
+      var role = member.role;
+      if (['Editor','Assistant','Album Designer','Album Printer'].indexOf(role) === -1) return 0;
+      var rate = Number(member.rate || 0) || 0;
+      if (!rate) return 0;
+      var category = (role === 'Editor') ? 'Editor payment'
+        : (role === 'Assistant') ? 'Assistant payment'
+        : (role === 'Album Printer') ? 'Album printing'
+        : 'Other';
+      var assignments = memberAssignedBookings(member).filter(function (b) {
+        var st = b.status || '';
+        return ['Delivered','Files Backed Up','Shoot Completed','Edit Approved','Editing Done'].indexOf(st) !== -1;
+      });
+      if (!assignments.length) return 0;
+      var expenses = (Store.get('studioos_expenses') || []);
+      var name = (member.name || '').toLowerCase();
+      var paid = 0;
+      assignments.forEach(function (b) {
+        var found = expenses.some(function (x) {
+          if (x.bookingId !== b.id) return false;
+          if (x.category !== category) return false;
+          var n = String(x.notes || '').toLowerCase();
+          return !name || n.indexOf(name) !== -1 || n.indexOf(member.id.toLowerCase()) !== -1 || n === '';
+        });
+        if (found) paid++;
+      });
+      var unpaid = Math.max(0, assignments.length - paid);
+      return unpaid * rate;
+    }
+
+    Team.filter = function (list) {
+      var q = String(Team.state.search || '').toLowerCase().trim();
+      var role = Team.state.role;
+      return (list || []).map(normalizeMember).filter(function (m) {
+        if (!m) return false;
+        if (role && role !== 'All' && m.role !== role) return false;
+        if (!q) return true;
+        var hay = [m.id, m.name, m.role, m.phone, m.email, m.notes, m.availability].join(' ').toLowerCase();
+        return hay.indexOf(q) !== -1;
+      });
+    };
+
+    function memberBucket(member) {
+      var today = memberTodayAssignments(member);
+      if (member.availability === 'On Leave') return 'leave';
+      if (today.total >= 3) return 'overloaded';
+      if (today.total >= 1) return 'assigned';
+      if (memberPaymentDue(member) > 0) return 'paymentdue';
+      if (memberUpcomingAssignments(member).length) return 'upcoming';
+      return 'available';
+    }
+
+    function buildTeamCard(m) {
+      var today = memberTodayAssignments(m);
+      var totalAssigned = memberAssignedBookings(m).length;
+      var due = memberPaymentDue(m);
+      var initials = (function () {
+        var s = (m.name || m.id || '?').trim().split(/\s+/).map(function (p) { return p.charAt(0).toUpperCase(); }).join('').slice(0, 2);
+        return s || '?';
+      })();
+      var color = TEAM_ROLE_COLOR[m.role] || 'var(--accent)';
+      var phoneRaw = String(m.phone || '').trim();
+      var phoneDigits = phoneRaw.replace(/[^0-9+]/g, '');
+      var card = document.createElement('div');
+      card.className = 'team-card';
+      card.dataset.teamId = m.id;
+      var todayPreview = (today.bookings.slice(0, 2).map(function (b) {
+        return '<div class="client-meta" style="font-size:11px">\u2022 ' + Utils.escapeHTML((b.id || '') + ' \u00b7 ' + (b.clientName || '') + (b.eventType ? (' \u00b7 ' + b.eventType) : '')) + '</div>';
+      }).join('')) || '<div class="client-meta" style="font-size:11px">No shoots today.</div>';
+      card.innerHTML =
+        '<div class="row" style="gap:10px;align-items:center">' +
+          '<div class="client-avatar" style="background:linear-gradient(135deg,' + color + ',var(--accent-2));color:#0a0e1a">' + Utils.escapeHTML(initials) + '</div>' +
+          '<div style="flex:1;min-width:0">' +
+            '<div class="client-name" style="font-size:14px">' + Utils.escapeHTML(m.name || m.id) + '</div>' +
+            '<div class="client-meta">' +
+              '<span class="role-chip" style="background:' + color + '20;color:' + color + '">' + Utils.escapeHTML(m.role) + '</span>' +
+              '<span class="stat-pill" style="font-size:11px">' + Utils.escapeHTML(m.availability) + '</span>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="client-meta" style="gap:10px">' +
+          (phoneRaw ? '<a href="tel:' + Utils.escapeHTML(phoneDigits || phoneRaw) + '" title="Call ' + Utils.escapeHTML(m.name || '') + '">\uD83D\uDCDE ' + Utils.escapeHTML(phoneRaw) + '</a>' : '') +
+          (m.email ? '<a href="mailto:' + Utils.escapeHTML(m.email) + '" title="Email">\u2709 ' + Utils.escapeHTML(m.email) + '</a>' : '') +
+        '</div>' +
+        '<div class="client-meta" style="gap:8px">' +
+          '<span>\u20B9' + Utils.escapeHTML(String(Math.round(m.rate || 0))) + ' ' + Utils.escapeHTML(m.rateMode) + '</span>' +
+          '<span>\uD83D\uDCC5 ' + totalAssigned + ' bookings</span>' +
+          (today.total >= 3 ? '<span class="stat-pill danger" style="font-size:11px">Overloaded</span>' : '') +
+          (due > 0 ? '<span class="stat-pill" style="font-size:11px;background:#ffb45020;color:#ffb450">Due ' + Utils.escapeHTML(fmtMoney(due)) + '</span>' : '') +
+        '</div>' +
+        '<div class="today-preview">' + todayPreview + '</div>' +
+        '<div class="quick-btns">' +
+          (phoneRaw ? '<a class="icon-btn" href="tel:' + Utils.escapeHTML(phoneDigits || phoneRaw) + '" title="Call">\uD83D\uDCDE</a>' : '') +
+          (phoneRaw ? '<button class="icon-btn wa" type="button" data-tm-act="wa" title="WhatsApp">\uD83D\uDCAC</button>' : '') +
+          '<button class="icon-btn" type="button" data-tm-act="assign" title="Assign to a booking">Assign</button>' +
+          '<button class="icon-btn" type="button" data-tm-act="schedule" title="View schedule">\uD83D\uDCC5</button>' +
+          '<button class="icon-btn" type="button" data-tm-act="edit" title="Edit">Edit</button>' +
+          '<button class="icon-btn" type="button" data-tm-act="delete" title="Delete">\uD83D\uDDD1</button>' +
+        '</div>';
+      return card;
+    }
+
+    function renderTeamSection(host, title, members, emptyText) {
+      if (!members.length && !emptyText) return;
+      var stage = document.createElement('div');
+      stage.className = 'timeline-stage';
+      stage.innerHTML = '<h4>' + Utils.escapeHTML(title) + ' <span class="module-count">' + members.length + '</span></h4>';
+      if (!members.length) {
+        var em = document.createElement('div');
+        em.className = 'kanban-empty';
+        em.textContent = emptyText || '\u2014';
+        stage.appendChild(em);
+      } else {
+        var grid = document.createElement('div');
+        grid.style.display = 'grid';
+        grid.style.gridTemplateColumns = 'repeat(auto-fill, minmax(260px, 1fr))';
+        grid.style.gap = '10px';
+        members.forEach(function (m) { grid.appendChild(buildTeamCard(m)); });
+        stage.appendChild(grid);
+      }
+      host.appendChild(stage);
+    }
+
+    Team.render = function () {
+      var sec = document.querySelector('section[data-view="team"]');
+      if (!sec) return;
+      var board = sec.querySelector('#team-board');
+      var countEl = sec.querySelector('#team-count');
+      if (!board) return;
+      var all = (Store.get('studioos_team') || []).map(normalizeMember).filter(Boolean);
+      var visible = Team.filter(all);
+      if (countEl) countEl.textContent = String(visible.length);
+      board.innerHTML = '';
+      if (!all.length) {
+        var empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.innerHTML = '<div class="empty-emoji">\uD83D\uDC65</div><h3>No crew yet</h3><p>Add photographers, editors, and other freelancers to your roster.</p>' +
+          '<button class="btn btn-primary" type="button" data-empty-act="add-team">+ Add Member</button>';
+        board.appendChild(empty);
+        var b0 = empty.querySelector('[data-empty-act="add-team"]');
+        if (b0) b0.addEventListener('click', function () { openTeamForm(null); });
+        return;
+      }
+      var availableToday = visible.filter(function (m) { return m.availability !== 'On Leave' && memberTodayAssignments(m).total === 0; });
+      var assignedToday = visible.filter(function (m) {
+        var n = memberTodayAssignments(m).total;
+        return n >= 1 && n < 3 && m.availability !== 'On Leave';
+      });
+      var overloaded = visible.filter(function (m) { return memberTodayAssignments(m).total >= 3; });
+      var paymentDue = visible.filter(function (m) { return memberPaymentDue(m) > 0; });
+      var upcoming = visible.filter(function (m) {
+        var up = memberUpcomingAssignments(m);
+        var today = memberTodayAssignments(m).total;
+        return up.length > 0 && today === 0 && m.availability !== 'On Leave';
+      });
+
+      renderTeamSection(board, '\uD83D\uDFE2 Available Today', availableToday, 'Everyone has a shoot today.');
+      renderTeamSection(board, '\uD83D\uDFE1 Assigned Today', assignedToday, 'No one assigned today.');
+      renderTeamSection(board, '\uD83D\uDD34 Overloaded (\u22653 today)', overloaded, 'No overload \u2014 nice scheduling.');
+      renderTeamSection(board, '\uD83D\uDCB0 Payment Due', paymentDue, 'All settled \u2014 no dues.');
+      renderTeamSection(board, '\uD83D\uDCC5 Upcoming Assignments', upcoming, 'No upcoming assignments.');
+    };
+
+    function teamMemberDelete(id) {
+      var m = (Store.get('studioos_team') || []).filter(function (x) { return x.id === id; })[0];
+      if (!m) return;
+      Utils.confirmDialog('Delete member ' + (m.name || id) + '?').then(function (ok) {
+        if (!ok) return;
+        Store.patch('studioos_team', function (list) { return (list || []).filter(function (x) { return x.id !== id; }); });
+        logActivity('delete', 'team', id, 'Deleted ' + (m.name || id));
+        try { SoundEngine.beep('error'); } catch (e) { /* ignore */ }
+        toast({ kind: 'success', title: 'Member removed' });
+      });
+    }
+
+    function teamShowSchedule(member) {
+      var content = document.createElement('div');
+      var upcoming = memberUpcomingAssignments(member);
+      var rows = upcoming.length ? upcoming.map(function (b) {
+        return '<div class="msg-row"><strong>' + Utils.escapeHTML(b.eventDate || '\u2014') + '</strong> &middot; ' +
+          Utils.escapeHTML((b.id || '') + ' \u00b7 ' + (b.clientName || '') + (b.eventType ? (' \u00b7 ' + b.eventType) : '') + (b.venue ? (' @ ' + b.venue) : '')) +
+          '</div>';
+      }).join('') : '<div class="kanban-empty">No upcoming assignments.</div>';
+      content.innerHTML =
+        '<h3>Schedule \u2014 ' + Utils.escapeHTML(member.name || member.id) + '</h3>' +
+        '<div class="msg-thread" style="max-height:60vh;overflow:auto">' + rows + '</div>' +
+        '<div class="modal-actions"><button type="button" class="btn btn-primary" data-act="close">Close</button></div>';
+      var ctrl = openFormModal(content);
+      content.querySelector('[data-act="close"]').addEventListener('click', ctrl.close);
+    }
+
+    function teamAssignToBooking(member) {
+      var bookings = (Store.get('studioos_bookings') || []).filter(function (b) { return b.status !== 'Cancelled' && b.status !== 'Delivered'; });
+      if (!bookings.length) {
+        toast({ kind: 'info', title: 'No active bookings', body: 'Create a booking first.' });
+        return;
+      }
+      var content = document.createElement('div');
+      var opts = bookings.map(function (b) {
+        return '<option value="' + Utils.escapeHTML(b.id) + '">' +
+          Utils.escapeHTML((b.id || '') + ' \u00b7 ' + (b.clientName || '') + ' \u00b7 ' + (b.eventType || '') + (b.eventDate ? (' \u00b7 ' + b.eventDate) : '')) +
+          '</option>';
+      }).join('');
+      content.innerHTML =
+        '<h3>Assign ' + Utils.escapeHTML(member.name || member.id) + ' to booking</h3>' +
+        '<form id="assign-team-form">' +
+          '<div class="form-grid">' +
+            '<div class="field full"><label>Booking</label><select name="bookingId" required>' + opts + '</select></div>' +
+            '<div class="field full"><label>Slot</label><select name="slot">' +
+              '<option value="photographers">Photographer</option>' +
+              '<option value="videographers">Videographer</option>' +
+              '<option value="editors">Editor</option>' +
+            '</select></div>' +
+          '</div>' +
+          '<div class="modal-actions">' +
+            '<button type="button" class="btn btn-ghost" data-act="cancel">Cancel</button>' +
+            '<button type="submit" class="btn btn-primary">Assign</button>' +
+          '</div>' +
+        '</form>';
+      var ctrl = openFormModal(content);
+      var form = content.querySelector('#assign-team-form');
+      // Pre-select likely slot
+      var slotSel = form.querySelector('select[name="slot"]');
+      if (/photo/i.test(member.role)) slotSel.value = 'photographers';
+      else if (/video|drone|cinema/i.test(member.role)) slotSel.value = 'videographers';
+      else if (/edit|design/i.test(member.role)) slotSel.value = 'editors';
+      form.querySelector('[data-act="cancel"]').addEventListener('click', ctrl.close);
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var fd = new FormData(form);
+        var bid = String(fd.get('bookingId') || '');
+        var slot = String(fd.get('slot') || 'photographers');
+        if (!bid) { ctrl.close(); return; }
+        Store.patch('studioos_bookings', function (list) {
+          return (list || []).map(function (b) {
+            if (b.id !== bid) return b;
+            var arr = Array.isArray(b[slot]) ? b[slot].slice() : [];
+            if (arr.indexOf(member.id) === -1) arr.push(member.id);
+            var copy = Object.assign({}, b);
+            copy[slot] = arr;
+            copy.updatedAt = new Date().toISOString();
+            return copy;
+          });
+        });
+        logActivity('update', 'team', member.id, 'Assigned to booking ' + bid + ' (' + slot + ')');
+        try { SoundEngine.beep('save'); } catch (e) { /* ignore */ }
+        toast({ kind: 'success', title: 'Saved \u2713', body: (member.name || member.id) + ' assigned.' });
+        ctrl.close();
+      });
+    }
+
+    function openTeamForm(existing, prefill) {
+      var isEdit = !!existing;
+      var m = existing ? Object.assign(defaultMember(), normalizeMember(existing)) : Object.assign(defaultMember(), prefill || {});
+      var roleOpts = TEAM_ROLES.map(function (r) { return '<option' + (m.role === r ? ' selected' : '') + '>' + Utils.escapeHTML(r) + '</option>'; }).join('');
+      var availOpts = TEAM_AVAILABILITY.map(function (a) { return '<option' + (m.availability === a ? ' selected' : '') + '>' + Utils.escapeHTML(a) + '</option>'; }).join('');
+      var rateModeOpts = TEAM_RATE_MODES.map(function (rm) { return '<option' + (m.rateMode === rm ? ' selected' : '') + '>' + Utils.escapeHTML(rm) + '</option>'; }).join('');
+      // Availability map: show next 7 days as date toggles.
+      var today = new Date();
+      var availDays = '';
+      for (var i = 0; i < 7; i++) {
+        var d = new Date(today.getTime() + i * 86400000);
+        var iso = d.toISOString().slice(0, 10);
+        var label = d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+        var checked = !!m.availabilityMap[iso];
+        availDays += '<label class="checkbox-pill ' + (checked ? 'checked' : '') + '">' +
+          '<input type="checkbox" data-avail-day value="' + iso + '"' + (checked ? ' checked' : '') + '> ' + Utils.escapeHTML(label) + '</label>';
+      }
+
+      var content = document.createElement('div');
+      content.innerHTML =
+        '<h3>' + (isEdit ? 'Edit Member' : 'Add Member') + '</h3>' +
+        '<form id="team-form" autocomplete="off" novalidate>' +
+        '<div class="form-grid">' +
+          '<div class="field"><label>Team ID</label><input type="text" value="' + Utils.escapeHTML(m.id) + '" readonly></div>' +
+          '<div class="field"><label>Name *</label><input type="text" name="name" value="' + Utils.escapeHTML(m.name || '') + '" required></div>' +
+          '<div class="field"><label>Role</label><select name="role">' + roleOpts + '</select></div>' +
+          '<div class="field"><label>Availability</label><select name="availability">' + availOpts + '</select></div>' +
+          '<div class="field"><label>Phone</label><input type="tel" name="phone" value="' + Utils.escapeHTML(m.phone || '') + '" inputmode="tel"></div>' +
+          '<div class="field"><label>Email</label><input type="email" name="email" value="' + Utils.escapeHTML(m.email || '') + '"></div>' +
+          '<div class="field"><label>Payment Rate \u20B9</label><input type="number" name="rate" min="0" step="100" value="' + Utils.escapeHTML(String(m.rate || 0)) + '"></div>' +
+          '<div class="field"><label>Rate Mode</label><select name="rateMode">' + rateModeOpts + '</select></div>' +
+          '<div class="field full"><label>Available on (next 7 days)</label><div class="checkbox-row" data-role="avail-days">' + availDays + '</div></div>' +
+          '<div class="field full"><label>Notes</label><textarea name="notes" rows="3">' + Utils.escapeHTML(m.notes || '') + '</textarea></div>' +
+        '</div>' +
+        '<div class="modal-actions">' +
+          (isEdit ? '<button type="button" class="btn btn-danger" data-act="delete">Delete</button>' : '') +
+          '<button type="button" class="btn btn-ghost" data-act="cancel">Cancel</button>' +
+          '<button type="submit" class="btn btn-primary">Save</button>' +
+        '</div>' +
+        '</form>';
+      var ctrl = openFormModal(content);
+      var form = content.querySelector('#team-form');
+
+      form.querySelectorAll('[data-avail-day]').forEach(function (cb) {
+        cb.addEventListener('change', function () {
+          var lab = cb.closest('.checkbox-pill');
+          if (lab) lab.classList.toggle('checked', cb.checked);
+        });
+      });
+
+      form.querySelector('[data-act="cancel"]').addEventListener('click', ctrl.close);
+      var delBtn = form.querySelector('[data-act="delete"]');
+      if (delBtn) delBtn.addEventListener('click', function () { ctrl.close(); teamMemberDelete(m.id); });
+
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var fd = new FormData(form);
+        var availMap = {};
+        Array.prototype.slice.call(form.querySelectorAll('[data-avail-day]:checked')).forEach(function (cb) {
+          availMap[cb.value] = true;
+        });
+        var rec = {
+          id: m.id,
+          name: String(fd.get('name') || '').trim(),
+          role: String(fd.get('role') || 'Freelancer'),
+          phone: String(fd.get('phone') || '').trim(),
+          email: String(fd.get('email') || '').trim(),
+          availability: String(fd.get('availability') || 'Free'),
+          availabilityMap: availMap,
+          rate: Number(fd.get('rate') || 0) || 0,
+          rateMode: String(fd.get('rateMode') || 'per event'),
+          notes: String(fd.get('notes') || ''),
+          createdAt: m.createdAt || new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+        if (!rec.name) {
+          toast({ kind: 'error', title: 'Name required' });
+          return;
+        }
+        Store.patch('studioos_team', function (list) {
+          var arr = (list || []).slice();
+          var idx = -1;
+          for (var i = 0; i < arr.length; i++) { if (arr[i].id === rec.id) { idx = i; break; } }
+          if (idx >= 0) arr[idx] = Object.assign({}, arr[idx], rec);
+          else arr.push(rec);
+          return arr;
+        });
+        logActivity(isEdit ? 'update' : 'create', 'team', rec.id, (isEdit ? 'Updated ' : 'Created ') + rec.name);
+        try { SoundEngine.beep('save'); } catch (e) { /* ignore */ }
+        toast({ kind: 'success', title: 'Saved \u2713', body: rec.name });
+        ctrl.close();
+      });
+    }
+
+    Team.bind = function () {
+      if (Team._bound) return;
+      Team._bound = true;
+      var sec = document.querySelector('section[data-view="team"]');
+      if (!sec) return;
+      var search = sec.querySelector('#team-search');
+      if (search) {
+        search.addEventListener('input', Utils.debounce(function () {
+          Team.state.search = search.value || '';
+          Team.render();
+        }, 250));
+      }
+      sec.querySelectorAll('[data-tm-role]').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          Team.state.role = chip.dataset.tmRole;
+          sec.querySelectorAll('[data-tm-role]').forEach(function (c) { c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
+          Team.render();
+        });
+      });
+      var addBtn = sec.querySelector('#team-add-btn');
+      if (addBtn) addBtn.addEventListener('click', function () { openTeamForm(null); });
+
+      sec.addEventListener('click', function (ev) {
+        var card = ev.target.closest('.team-card');
+        if (!card) return;
+        var id = card.dataset.teamId;
+        var m = (Store.get('studioos_team') || []).map(normalizeMember).filter(function (x) { return x && x.id === id; })[0];
+        if (!m) return;
+        var act = ev.target.closest('[data-tm-act]');
+        if (act) {
+          ev.stopPropagation();
+          var name = act.dataset.tmAct;
+          if (name === 'wa') {
+            var msg = 'Hi ' + (m.name || 'there') + ', this is a quick note from the studio.';
+            window.open(Utils.whatsappLink(m.phone || '', msg), '_blank', 'noopener');
+          } else if (name === 'assign') teamAssignToBooking(m);
+          else if (name === 'schedule') teamShowSchedule(m);
+          else if (name === 'edit') openTeamForm(m);
+          else if (name === 'delete') teamMemberDelete(id);
+          return;
+        }
+        // background click on card opens edit (skip anchor / quick btn)
+        if (!ev.target.closest('a,input,select,button,label')) {
+          openTeamForm(m);
+        }
+      });
+
+      ['studioos_team','studioos_bookings','studioos_shoots','studioos_expenses'].forEach(function (k) {
+        Store.subscribe(k, Utils.debounce(function () {
+          if (Router.current === 'team') Team.render();
+        }, 250));
+      });
+    };
+
+    StudioOS.Team = Team;
+    StudioOS.openTeamForm = openTeamForm;
+
+    window.addEventListener('view:enter', function (ev) {
+      var view = ev.detail && ev.detail.view;
+      if (view === 'team') {
+        Team.bind();
+        Team.render();
+      }
+    });
+    window.addEventListener('fab:team', function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      openTeamForm(null);
+    });
+    window.addEventListener('open:team-form', function (ev) {
+      var detail = (ev && ev.detail) || {};
+      openTeamForm(detail.id ? findTeam(detail.id) : null, detail);
+    });
+    // @endregion:js-team
+
     // @endregion:js-modules
 
     // @region:js-settings-view
