@@ -11060,6 +11060,254 @@
     StudioOS.Exporters.pdf = ExportPdf;
     // @endregion:js-export-pdf
 
+    // @region:js-export-excel
+    var ExportExcel = (function () {
+      function libCheck() {
+        if (!(window.XLSX && window.XLSX.utils && typeof window.XLSX.utils.book_new === 'function')) {
+          toast({ kind: 'warning', title: 'Excel library unavailable', body: 'Please reload with internet.' });
+          return null;
+        }
+        return window.XLSX;
+      }
+      function pad2(n) { n = String(n); return n.length < 2 ? '0' + n : n; }
+      function todayStamp() {
+        var d = new Date();
+        return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+      }
+      function clientNameMap() {
+        var m = {};
+        (Store.get('studioos_clients') || []).forEach(function (c) { m[c.id] = c.name || c.id; });
+        return m;
+      }
+      function num(v) { return Number(v) || 0; }
+      function clientsRows() {
+        return (Store.get('studioos_clients') || []).map(function (c) {
+          return {
+            ID: c.id || '',
+            Name: c.name || '',
+            Phone: c.phone || '',
+            WhatsApp: c.whatsapp || '',
+            Email: c.email || '',
+            Area: c.area || '',
+            Types: Array.isArray(c.types) ? c.types.join(', ') : (c.type || ''),
+            Address: c.address || '',
+            Notes: c.notes || ''
+          };
+        });
+      }
+      function bookingsRows() {
+        var nm = clientNameMap();
+        return (Store.get('studioos_bookings') || []).map(function (b) {
+          var bal = b.balance != null ? num(b.balance) : (num(b.total) - num(b.advance));
+          return {
+            ID: b.id || '',
+            EventDate: b.eventDate || '',
+            Client: nm[b.clientId] || '',
+            Type: b.eventType || '',
+            Venue: b.venue || '',
+            Status: b.status || '',
+            Total: num(b.total),
+            Advance: num(b.advance),
+            Balance: bal,
+            Package: b.packageName || ''
+          };
+        });
+      }
+      function shootsRows() {
+        var nm = clientNameMap();
+        return (Store.get('studioos_shoots') || []).map(function (s) {
+          return {
+            ID: s.id || '',
+            Date: s.date || '',
+            StartTime: s.startTime || '',
+            EndTime: s.endTime || '',
+            Type: s.eventType || '',
+            Client: nm[s.clientId] || '',
+            Venue: s.venue || '',
+            Status: s.status || '',
+            Team: (s.team || []).join(', ')
+          };
+        });
+      }
+      function editingRows() {
+        return (Store.get('studioos_editing') || []).map(function (j) {
+          return {
+            ID: j.id || '',
+            Booking: j.bookingId || '',
+            Editor: j.editor || '',
+            Status: j.status || '',
+            Progress: num(j.progress),
+            Due: j.due || '',
+            Type: j.type || '',
+            Notes: j.notes || ''
+          };
+        });
+      }
+      function albumsRows() {
+        return (Store.get('studioos_albums') || []).map(function (a) {
+          return {
+            ID: a.id || '',
+            Booking: a.bookingId || '',
+            Size: a.size || '',
+            Status: a.status || '',
+            Pages: num(a.pages),
+            Vendor: a.vendor || '',
+            Due: a.due || '',
+            Notes: a.notes || ''
+          };
+        });
+      }
+      function deliveryRows() {
+        return (Store.get('studioos_deliveries') || []).map(function (d) {
+          return {
+            ID: d.id || '',
+            Booking: d.bookingId || '',
+            Items: (d.items || []).join(', '),
+            Status: d.status || '',
+            Due: d.due || '',
+            Method: d.method || '',
+            Notes: d.notes || ''
+          };
+        });
+      }
+      function paymentsRows() {
+        var nm = clientNameMap();
+        return (Store.get('studioos_payments') || []).map(function (p) {
+          return {
+            ID: p.id || '',
+            Date: p.date || '',
+            Client: nm[p.clientId] || '',
+            Booking: p.bookingId || '',
+            Mode: p.mode || '',
+            Amount: num(p.amount),
+            Note: p.note || ''
+          };
+        });
+      }
+      function packagesRows() {
+        return (Store.get('studioos_packages') || []).map(function (p) {
+          return {
+            ID: p.id || '',
+            Name: p.name || '',
+            Type: p.type || '',
+            Duration: p.duration || '',
+            Price: num(p.price),
+            Deliverables: Array.isArray(p.deliverables) ? p.deliverables.join(', ') : (p.deliverables || ''),
+            TeamRequired: Array.isArray(p.teamRequired) ? p.teamRequired.join(', ') : (p.teamRequired || ''),
+            Bestseller: p.bestseller ? 'Yes' : 'No'
+          };
+        });
+      }
+      function teamRows() {
+        return (Store.get('studioos_team') || []).map(function (t) {
+          return {
+            ID: t.id || '',
+            Name: t.name || '',
+            Role: t.role || '',
+            Phone: t.phone || '',
+            Email: t.email || '',
+            Status: t.status || '',
+            Rate: num(t.rate),
+            Skills: Array.isArray(t.skills) ? t.skills.join(', ') : (t.skills || '')
+          };
+        });
+      }
+      function expensesRows() {
+        return (Store.get('studioos_expenses') || []).map(function (e) {
+          return {
+            ID: e.id || '',
+            Date: e.date || '',
+            Category: e.category || '',
+            Description: e.description || '',
+            Amount: num(e.amount),
+            Mode: e.mode || '',
+            Note: e.note || ''
+          };
+        });
+      }
+      function settingsRows() {
+        var s = Store.get('studioos_settings') || {};
+        var st = s.studio || {};
+        var pr = s.print || {};
+        return [
+          { Key: 'studio.name',      Value: st.name || '' },
+          { Key: 'studio.owner',     Value: st.owner || '' },
+          { Key: 'studio.phone',     Value: st.phone || '' },
+          { Key: 'studio.email',     Value: st.email || '' },
+          { Key: 'studio.address',   Value: st.address || '' },
+          { Key: 'studio.gstin',     Value: st.gstin || '' },
+          { Key: 'theme',            Value: s.theme || '' },
+          { Key: 'currency',         Value: s.currency || '' },
+          { Key: 'mode',             Value: s.mode || '' },
+          { Key: 'print.header',     Value: pr.header || '' },
+          { Key: 'print.footer',     Value: pr.footer || '' },
+          { Key: 'print.signature',  Value: pr.signature || '' },
+          { Key: 'print.terms',      Value: pr.terms || '' }
+        ];
+      }
+      function makeBook(name, rows) {
+        var X = libCheck(); if (!X) return false;
+        var wb = X.utils.book_new();
+        var ws = X.utils.json_to_sheet(rows || []);
+        X.utils.book_append_sheet(wb, ws, name);
+        X.writeFile(wb, 'studioos-' + name.toLowerCase() + '-' + todayStamp() + '.xlsx');
+        try { SoundEngine.beep('export'); } catch (e) { /* ignore */ }
+        toast({ kind: 'success', title: 'Excel exported', body: name });
+        return true;
+      }
+      function clients()  { return makeBook('Clients',  clientsRows()); }
+      function bookings() { return makeBook('Bookings', bookingsRows()); }
+      function shoots()   { return makeBook('Shoots',   shootsRows()); }
+      function editing()  { return makeBook('Editing',  editingRows()); }
+      function albums()   { return makeBook('Albums',   albumsRows()); }
+      function delivery() { return makeBook('Delivery', deliveryRows()); }
+      function payments() { return makeBook('Payments', paymentsRows()); }
+      function packages() { return makeBook('Packages', packagesRows()); }
+      function team()     { return makeBook('Team',     teamRows()); }
+      function fullBackup() {
+        var X = libCheck(); if (!X) return false;
+        var wb = X.utils.book_new();
+        function add(name, rows) {
+          var ws = X.utils.json_to_sheet(rows || []);
+          X.utils.book_append_sheet(wb, ws, name);
+        }
+        add('Clients',   clientsRows());
+        add('Bookings',  bookingsRows());
+        add('Shoots',    shootsRows());
+        add('Editing',   editingRows());
+        add('Albums',    albumsRows());
+        add('Delivery',  deliveryRows());
+        add('Payments',  paymentsRows());
+        add('Packages',  packagesRows());
+        add('Team',      teamRows());
+        add('Expenses',  expensesRows());
+        add('Settings',  settingsRows());
+        X.writeFile(wb, 'studioos-backup-' + todayStamp() + '.xlsx');
+        try { SoundEngine.beep('export'); } catch (e) { /* ignore */ }
+        toast({ kind: 'success', title: 'Full backup exported', body: 'All sheets in one workbook.' });
+        return true;
+      }
+      return {
+        clients: clients,
+        bookings: bookings,
+        shoots: shoots,
+        editing: editing,
+        albums: albums,
+        delivery: delivery,
+        payments: payments,
+        packages: packages,
+        team: team,
+        fullBackup: fullBackup
+      };
+    })();
+    StudioOS.Exporters = StudioOS.Exporters || {};
+    StudioOS.Exporters.excel = ExportExcel;
+    // expose via the legacy StudioOS.Export.excel hook used by the Settings card so the
+    // existing 'Export Excel' button maps to the full-workbook backup.
+    StudioOS.Export = StudioOS.Export || {};
+    StudioOS.Export.excel = ExportExcel.fullBackup;
+    // @endregion:js-export-excel
+
     // @endregion:js-modules
 
     // @region:js-settings-view
