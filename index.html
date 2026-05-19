@@ -7809,6 +7809,372 @@
     });
     // @endregion:js-payments
 
+    // @region:js-packages
+    var PACKAGE_CATEGORIES = ['Wedding','Birthday','Pre-wedding','Corporate','Product','Add-on','Other'];
+    var PACKAGE_ROLES = ['Photographer','Videographer','Drone','Editor','Album Designer','Assistant'];
+    var PACKAGE_ROLE_ICON = {
+      'Photographer': '\uD83D\uDCF8',
+      'Videographer': '\uD83C\uDFA5',
+      'Drone': '\uD83D\uDEF8',
+      'Editor': '\uD83D\uDDA5\uFE0F',
+      'Album Designer': '\uD83D\uDCD6',
+      'Assistant': '\uD83D\uDC65'
+    };
+    var Packages = {};
+    Packages.state = { search: '', category: 'All' };
+
+    function defaultPackage() {
+      return {
+        id: Utils.uid('PK'),
+        name: '',
+        category: 'Wedding',
+        price: 0,
+        deliverables: [],
+        duration: '',
+        teamRequired: [],
+        active: true,
+        notes: '',
+        createdAt: new Date().toISOString()
+      };
+    }
+
+    function normalizePackage(p) {
+      if (!p) return null;
+      var copy = Object.assign({}, p);
+      if (!copy.id) copy.id = Utils.uid('PK');
+      if (!copy.category || PACKAGE_CATEGORIES.indexOf(copy.category) === -1) copy.category = 'Other';
+      copy.price = Number(copy.price || 0) || 0;
+      if (!Array.isArray(copy.deliverables)) {
+        if (typeof copy.deliverables === 'string') {
+          copy.deliverables = copy.deliverables.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+        } else { copy.deliverables = []; }
+      }
+      if (!Array.isArray(copy.teamRequired)) copy.teamRequired = [];
+      copy.teamRequired = copy.teamRequired.filter(function (r) { return PACKAGE_ROLES.indexOf(r) !== -1; });
+      copy.active = (copy.active !== false);
+      copy.duration = String(copy.duration || '');
+      copy.name = String(copy.name || '');
+      copy.notes = String(copy.notes || '');
+      return copy;
+    }
+
+    function findPackage(id) {
+      return (Store.get('studioos_packages') || []).filter(function (p) { return p.id === id; })[0] || null;
+    }
+
+    // Sales count for a package = number of bookings that use this package and are not cancelled.
+    function packageSalesCount(id) {
+      if (!id) return 0;
+      return (Store.get('studioos_bookings') || []).filter(function (b) { return b.packageId === id && b.status !== 'Cancelled'; }).length;
+    }
+
+    // Bestseller threshold: at least 2 sales, and at least half of the top scorer
+    // (a simple "top quartile-ish" cutoff that scales with the studio's catalog).
+    // Threshold = max(2, ceil(maxSales / 2)). Documented inline so future tweaks are easy.
+    function packageBestsellerThreshold(all) {
+      var counts = (all || []).map(function (p) { return packageSalesCount(p.id); }).filter(function (n) { return n > 0; });
+      if (!counts.length) return Infinity;
+      var max = Math.max.apply(null, counts);
+      return Math.max(2, Math.ceil(max / 2));
+    }
+
+    Packages.filter = function (list) {
+      var q = String(Packages.state.search || '').toLowerCase().trim();
+      var cat = Packages.state.category;
+      return (list || []).map(normalizePackage).filter(function (p) {
+        if (!p) return false;
+        if (cat && cat !== 'All' && p.category !== cat) return false;
+        if (!q) return true;
+        var hay = [p.id, p.name, p.category, p.notes, p.duration, (p.deliverables || []).join(' ')].join(' ').toLowerCase();
+        return hay.indexOf(q) !== -1;
+      });
+    };
+
+    function buildPackageCard(p, threshold) {
+      var sales = packageSalesCount(p.id);
+      var isBest = (typeof threshold !== 'undefined') && (sales >= threshold);
+      var card = document.createElement('div');
+      card.className = 'package-card' + (p.active ? '' : ' is-inactive');
+      card.dataset.packageId = p.id;
+      if (!p.active) card.style.opacity = '0.55';
+      var deliverableChips = (p.deliverables || []).slice(0, 6).map(function (d) {
+        return '<span class="stat-pill" style="font-size:11px">' + Utils.escapeHTML(d) + '</span>';
+      }).join('');
+      var more = (p.deliverables || []).length > 6 ? '<span class="client-meta" style="font-size:11px">+' + ((p.deliverables.length - 6)) + ' more</span>' : '';
+      var roleChips = (p.teamRequired || []).map(function (r) {
+        var ic = PACKAGE_ROLE_ICON[r] || '';
+        return '<span class="role-chip" title="' + Utils.escapeHTML(r) + '">' + (ic ? (ic + ' ') : '') + Utils.escapeHTML(r) + '</span>';
+      }).join('');
+      card.innerHTML =
+        '<div class="row" style="gap:8px;align-items:flex-start">' +
+          '<div style="flex:1;min-width:0">' +
+            '<div class="client-name" style="font-size:14px">' + Utils.escapeHTML(p.name || p.id) +
+              (isBest ? ' <span class="badge-bestseller" title="Bestseller (top selling package)">\u2B50 Bestseller</span>' : '') +
+            '</div>' +
+            '<div class="client-meta">' +
+              '<span class="stat-pill" style="font-size:11px">' + Utils.escapeHTML(p.category) + '</span>' +
+              (p.duration ? '<span>\u23F1 ' + Utils.escapeHTML(p.duration) + '</span>' : '') +
+              '<span>' + sales + ' sold</span>' +
+              (!p.active ? '<span class="stat-pill danger" style="font-size:11px">Inactive</span>' : '') +
+            '</div>' +
+          '</div>' +
+          '<div style="text-align:right;min-width:100px">' +
+            '<div style="font-weight:700;font-size:16px;color:var(--accent)">' + Utils.escapeHTML(fmtMoney(p.price || 0)) + '</div>' +
+            '<label class="toggle-active" style="font-size:11px"><input type="checkbox" data-pk-act="toggle"' + (p.active ? ' checked' : '') + '> Active</label>' +
+          '</div>' +
+        '</div>' +
+        (deliverableChips ? '<div class="row" style="gap:6px;flex-wrap:wrap">' + deliverableChips + more + '</div>' : '') +
+        (roleChips ? '<div class="row" style="gap:6px;flex-wrap:wrap">' + roleChips + '</div>' : '') +
+        '<div class="quick-btns">' +
+          '<button class="icon-btn" type="button" data-pk-act="book" title="Create Booking from this Package">\u2728 Book</button>' +
+          '<button class="icon-btn" type="button" data-pk-act="edit" title="Edit package">Edit</button>' +
+          '<button class="icon-btn" type="button" data-pk-act="delete" title="Delete">\uD83D\uDDD1</button>' +
+        '</div>';
+      return card;
+    }
+
+    Packages.render = function () {
+      var sec = document.querySelector('section[data-view="packages"]');
+      if (!sec) return;
+      var board = sec.querySelector('#packages-board');
+      var countEl = sec.querySelector('#packages-count');
+      if (!board) return;
+      var all = (Store.get('studioos_packages') || []).map(normalizePackage).filter(Boolean);
+      var visible = Packages.filter(all);
+      if (countEl) countEl.textContent = String(visible.length);
+      board.innerHTML = '';
+      if (!all.length) {
+        var empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.innerHTML = '<div class="empty-emoji">\uD83D\uDCE6</div><h3>No packages yet</h3><p>Create a package to start quoting clients.</p>' +
+          '<button class="btn btn-primary" type="button" data-empty-act="add-package">+ Add Package</button>';
+        board.appendChild(empty);
+        var b0 = empty.querySelector('[data-empty-act="add-package"]');
+        if (b0) b0.addEventListener('click', function () { openPackageForm(null); });
+        return;
+      }
+      var threshold = packageBestsellerThreshold(all);
+      var grid = document.createElement('div');
+      grid.className = 'client-grid';
+      visible.slice().sort(function (a, b) {
+        if (a.active !== b.active) return a.active ? -1 : 1;
+        var sa = packageSalesCount(a.id), sb = packageSalesCount(b.id);
+        if (sb !== sa) return sb - sa;
+        return (a.name || '').localeCompare(b.name || '');
+      }).forEach(function (p) { grid.appendChild(buildPackageCard(p, threshold)); });
+      board.appendChild(grid);
+    };
+
+    function packageToggleActive(id) {
+      var p = findPackage(id);
+      if (!p) return;
+      Store.patch('studioos_packages', function (list) {
+        return (list || []).map(function (x) { return x.id === id ? Object.assign({}, x, { active: !x.active, updatedAt: new Date().toISOString() }) : x; });
+      });
+      var fresh = findPackage(id);
+      logActivity('update', 'package', id, (fresh && fresh.active ? 'Activated ' : 'Deactivated ') + (fresh && fresh.name ? fresh.name : id));
+      try { SoundEngine.beep('save'); } catch (e) { /* ignore */ }
+      toast({ kind: 'success', title: (fresh && fresh.active ? 'Package activated' : 'Package paused') });
+    }
+
+    function packageDelete(id) {
+      var p = findPackage(id);
+      if (!p) return;
+      Utils.confirmDialog('Delete package "' + (p.name || id) + '"?').then(function (ok) {
+        if (!ok) return;
+        Store.patch('studioos_packages', function (list) { return (list || []).filter(function (x) { return x.id !== id; }); });
+        logActivity('delete', 'package', id, 'Deleted ' + (p.name || id));
+        try { SoundEngine.beep('error'); } catch (e) { /* ignore */ }
+        toast({ kind: 'success', title: 'Package deleted' });
+      });
+    }
+
+    function createBookingFromPackage(p) {
+      if (!p) return;
+      var prefill = {
+        packageId: p.id,
+        total: Number(p.price || 0) || 0
+      };
+      // openBookingForm lives in js-bookings; signature is (existing, prefill).
+      try {
+        if (typeof openBookingForm === 'function') {
+          openBookingForm(null, prefill);
+        } else {
+          window.dispatchEvent(new CustomEvent('open:booking-form', { detail: prefill }));
+        }
+      } catch (e) {
+        window.dispatchEvent(new CustomEvent('open:booking-form', { detail: prefill }));
+      }
+    }
+
+    function openPackageForm(existing, prefill) {
+      var isEdit = !!existing;
+      var p = existing ? Object.assign(defaultPackage(), normalizePackage(existing)) : Object.assign(defaultPackage(), prefill || {});
+      var content = document.createElement('div');
+      var catOpts = PACKAGE_CATEGORIES.map(function (c) { return '<option' + (p.category === c ? ' selected' : '') + '>' + Utils.escapeHTML(c) + '</option>'; }).join('');
+      var rolePills = PACKAGE_ROLES.map(function (r) {
+        var checked = (p.teamRequired || []).indexOf(r) !== -1;
+        var ic = PACKAGE_ROLE_ICON[r] || '';
+        return '<label class="checkbox-pill ' + (checked ? 'checked' : '') + '">' +
+          '<input type="checkbox" data-pk-role value="' + Utils.escapeHTML(r) + '"' + (checked ? ' checked' : '') + '> ' +
+          (ic ? (ic + ' ') : '') + Utils.escapeHTML(r) + '</label>';
+      }).join('');
+      content.innerHTML =
+        '<h3>' + (isEdit ? 'Edit Package' : 'Add Package') + '</h3>' +
+        '<form id="package-form" autocomplete="off" novalidate>' +
+        '<div class="form-grid">' +
+          '<div class="field"><label>Package ID</label><input type="text" value="' + Utils.escapeHTML(p.id) + '" readonly></div>' +
+          '<div class="field"><label>Name *</label><input type="text" name="name" value="' + Utils.escapeHTML(p.name || '') + '" required></div>' +
+          '<div class="field"><label>Category</label><select name="category">' + catOpts + '</select></div>' +
+          '<div class="field"><label>Price \u20B9 *</label><input type="number" name="price" min="0" step="100" value="' + Utils.escapeHTML(String(p.price || 0)) + '" required></div>' +
+          '<div class="field"><label>Duration</label><input type="text" name="duration" placeholder="e.g. 4 hours or 8 hours + edits" value="' + Utils.escapeHTML(p.duration || '') + '"></div>' +
+          '<div class="field"><label><input type="checkbox" name="active"' + (p.active ? ' checked' : '') + '> Active (visible in booking form)</label></div>' +
+          '<div class="field full"><label>Deliverables (one per line)</label>' +
+            '<textarea name="deliverables" rows="4" placeholder="e.g.\n100 edited photos\n1 cinematic film\nPremium album">' +
+              Utils.escapeHTML((p.deliverables || []).join('\n')) +
+            '</textarea>' +
+          '</div>' +
+          '<div class="field full"><label>Team Required</label><div class="checkbox-row" data-role="team-required">' + rolePills + '</div></div>' +
+          '<div class="field full"><label>Notes</label><textarea name="notes" rows="2">' + Utils.escapeHTML(p.notes || '') + '</textarea></div>' +
+        '</div>' +
+        '<div class="modal-actions">' +
+          (isEdit ? '<button type="button" class="btn btn-danger" data-act="delete">Delete</button>' : '') +
+          '<button type="button" class="btn btn-ghost" data-act="cancel">Cancel</button>' +
+          '<button type="submit" class="btn btn-primary">Save</button>' +
+        '</div>' +
+        '</form>';
+      var ctrl = openFormModal(content);
+      var form = content.querySelector('#package-form');
+
+      // role pill toggle visual
+      form.querySelectorAll('[data-role="team-required"] input[type="checkbox"]').forEach(function (cb) {
+        cb.addEventListener('change', function () {
+          var lab = cb.closest('.checkbox-pill');
+          if (lab) lab.classList.toggle('checked', cb.checked);
+        });
+      });
+
+      form.querySelector('[data-act="cancel"]').addEventListener('click', ctrl.close);
+      var delBtn = form.querySelector('[data-act="delete"]');
+      if (delBtn) {
+        delBtn.addEventListener('click', function () {
+          ctrl.close();
+          packageDelete(p.id);
+        });
+      }
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var fd = new FormData(form);
+        var deliverables = String(fd.get('deliverables') || '').split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+        var teamRequired = Array.prototype.slice.call(form.querySelectorAll('[data-pk-role]:checked')).map(function (i) { return i.value; });
+        var rec = {
+          id: p.id,
+          name: String(fd.get('name') || '').trim(),
+          category: String(fd.get('category') || 'Other'),
+          price: Number(fd.get('price') || 0) || 0,
+          duration: String(fd.get('duration') || '').trim(),
+          deliverables: deliverables,
+          teamRequired: teamRequired,
+          active: !!form.querySelector('input[name="active"]').checked,
+          notes: String(fd.get('notes') || ''),
+          createdAt: p.createdAt || new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+        if (!rec.name) {
+          toast({ kind: 'error', title: 'Name required' });
+          return;
+        }
+        Store.patch('studioos_packages', function (list) {
+          var arr = (list || []).slice();
+          var idx = -1;
+          for (var i = 0; i < arr.length; i++) { if (arr[i].id === rec.id) { idx = i; break; } }
+          if (idx >= 0) arr[idx] = Object.assign({}, arr[idx], rec);
+          else arr.push(rec);
+          return arr;
+        });
+        logActivity(isEdit ? 'update' : 'create', 'package', rec.id, (isEdit ? 'Updated ' : 'Created ') + rec.name);
+        try { SoundEngine.beep('save'); } catch (e) { /* ignore */ }
+        toast({ kind: 'success', title: 'Saved \u2713', body: rec.name });
+        ctrl.close();
+      });
+    }
+
+    Packages.bind = function () {
+      if (Packages._bound) return;
+      Packages._bound = true;
+      var sec = document.querySelector('section[data-view="packages"]');
+      if (!sec) return;
+      var search = sec.querySelector('#packages-search');
+      if (search) {
+        search.addEventListener('input', Utils.debounce(function () {
+          Packages.state.search = search.value || '';
+          Packages.render();
+        }, 250));
+      }
+      sec.querySelectorAll('[data-pk-cat]').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          Packages.state.category = chip.dataset.pkCat;
+          sec.querySelectorAll('[data-pk-cat]').forEach(function (c) { c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
+          Packages.render();
+        });
+      });
+      var addBtn = sec.querySelector('#packages-add-btn');
+      if (addBtn) addBtn.addEventListener('click', function () { openPackageForm(null); });
+
+      sec.addEventListener('click', function (ev) {
+        var card = ev.target.closest('.package-card');
+        if (!card) return;
+        var id = card.dataset.packageId;
+        var act = ev.target.closest('[data-pk-act]');
+        if (act) {
+          ev.stopPropagation();
+          var name = act.dataset.pkAct;
+          var p = findPackage(id);
+          if (!p) return;
+          if (name === 'toggle') {
+            packageToggleActive(id);
+          } else if (name === 'edit') {
+            openPackageForm(p);
+          } else if (name === 'delete') {
+            packageDelete(id);
+          } else if (name === 'book') {
+            createBookingFromPackage(p);
+          }
+          return;
+        }
+        // background click on card opens edit
+        if (!ev.target.closest('input,select,button,label')) {
+          openPackageForm(findPackage(id));
+        }
+      });
+
+      ['studioos_packages','studioos_bookings'].forEach(function (k) {
+        Store.subscribe(k, Utils.debounce(function () {
+          if (Router.current === 'packages') Packages.render();
+        }, 250));
+      });
+    };
+
+    StudioOS.Packages = Packages;
+    StudioOS.openPackageForm = openPackageForm;
+
+    window.addEventListener('view:enter', function (ev) {
+      var view = ev.detail && ev.detail.view;
+      if (view === 'packages') {
+        Packages.bind();
+        Packages.render();
+      }
+    });
+    window.addEventListener('fab:packages', function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      openPackageForm(null);
+    });
+    window.addEventListener('open:package-form', function (ev) {
+      var detail = (ev && ev.detail) || {};
+      openPackageForm(detail.id ? findPackage(detail.id) : null, detail);
+    });
+    // @endregion:js-packages
+
     // @endregion:js-modules
 
     // @region:js-settings-view
