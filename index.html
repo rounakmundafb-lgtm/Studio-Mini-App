@@ -2558,10 +2558,14 @@
             close();
           });
         } else {
-          // Fallback if Polish hasn't loaded yet: keep the legacy one-click behaviour
-          // rather than silently dropping the action.
-          Backup.applyReplace(data);
-          close();
+          // Fallback if Polish hasn't loaded yet: still gate the destructive
+          // replace through a Utils.confirmDialog rather than a one-click
+          // overwrite, mirroring the Lens Assistant clear-data fallback.
+          Utils.confirmDialog('Replace ALL studio data with the imported backup? This cannot be undone.').then(function (ok) {
+            if (!ok) return;
+            Backup.applyReplace(data);
+            close();
+          });
         }
       });
       back.querySelector('[data-act="merge"]').addEventListener('click', function () {
@@ -12126,7 +12130,7 @@
         var backs = Utils.$$('.modal-backdrop');
         if (backs.length > 0) {
           var top = backs[backs.length - 1];
-          var closeBtn = top.querySelector('[data-act="no"], [data-act="close"], [data-pp-close], [data-pp-modal-close]');
+          var closeBtn = top.querySelector('[data-act="no"], [data-act="close"], [data-act="cancel"], [data-pp-close], [data-pp-modal-close]');
           if (closeBtn) { closeBtn.click(); ev.preventDefault(); return; }
           top.remove();
           ev.preventDefault();
