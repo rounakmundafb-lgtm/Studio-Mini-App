@@ -2547,7 +2547,23 @@
       back.addEventListener('click', function (e) { if (e.target === back) close(); });
       back.querySelector('[data-act="cancel"]').addEventListener('click', close);
       back.querySelector('[data-act="replace"]').addEventListener('click', function () {
-        Backup.applyReplace(data); close();
+        if (StudioOS.Polish && StudioOS.Polish.typedConfirm) {
+          StudioOS.Polish.typedConfirm({
+            word: 'REPLACE',
+            title: 'Replace all studio data?',
+            message: 'This overwrites every key in your StudioOS with the imported backup. Type REPLACE to confirm.',
+            confirmLabel: 'Replace All'
+          }).then(function (ok) {
+            if (!ok) return;
+            Backup.applyReplace(data);
+            close();
+          });
+        } else {
+          // Fallback if Polish hasn't loaded yet: keep the legacy one-click behaviour
+          // rather than silently dropping the action.
+          Backup.applyReplace(data);
+          close();
+        }
       });
       back.querySelector('[data-act="merge"]').addEventListener('click', function () {
         Backup.applyMerge(data); close();
@@ -10714,13 +10730,7 @@
                 body: 'Requires explicit confirmation phrase.',
                 actions: [{
                   label: 'Confirm', onClick: function () {
-                    var phrase = window.prompt('Type "ERASE STUDIOOS" exactly to wipe every record:');
-                    if (phrase !== 'ERASE STUDIOOS') {
-                      toast({ kind: 'info', title: 'Cancelled', body: 'Phrase did not match.' });
-                      return;
-                    }
-                    Utils.confirmDialog('Final check \u2014 erase ALL StudioOS data?').then(function (ok) {
-                      if (!ok) return;
+                    function eraseAll() {
                       (Store.keys || []).forEach(function (k) {
                         if (k === 'studioos_settings') return; // keep settings
                         Store.set(k, []);
@@ -10728,7 +10738,32 @@
                       Store.flush && Store.flush();
                       toast({ kind: 'warning', title: 'Data cleared', body: 'All records erased.' });
                       appendMessage({ role: 'assistant', html: 'All records erased. Settings kept.' });
-                    });
+                    }
+                    if (StudioOS.Polish && StudioOS.Polish.typedConfirm) {
+                      StudioOS.Polish.typedConfirm({
+                        word: 'ERASE STUDIOOS',
+                        title: 'Erase all studio data?',
+                        message: 'This will wipe every record except your settings. Type ERASE STUDIOOS to confirm.',
+                        confirmLabel: 'Erase Everything'
+                      }).then(function (ok) {
+                        if (!ok) {
+                          toast({ kind: 'info', title: 'Cancelled', body: 'No records were touched.' });
+                          return;
+                        }
+                        eraseAll();
+                      });
+                    } else {
+                      // Fallback if Polish hasn't initialised: fall back to the
+                      // existing two-step confirmDialog gate rather than dropping
+                      // the destructive action.
+                      Utils.confirmDialog('Erase ALL StudioOS data? This cannot be undone.').then(function (ok) {
+                        if (!ok) return;
+                        Utils.confirmDialog('Final check, erase ALL StudioOS data?').then(function (ok2) {
+                          if (!ok2) return;
+                          eraseAll();
+                        });
+                      });
+                    }
                   }
                 }]
               }]
