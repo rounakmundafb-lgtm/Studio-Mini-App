@@ -11921,6 +11921,299 @@
     StudioOS.Proof = Proof;
     // @endregion:js-proof
 
+    // @region:js-polish
+    var Polish = (function () {
+      var FAB_CONTEXT = {
+        dashboard: { icon: '+',      label: 'New booking',           action: 'newBooking' },
+        clients:   { icon: '+',      label: 'Add client',            action: 'addClient' },
+        bookings:  { icon: '+',      label: 'Add booking',           action: 'addBooking' },
+        shoots:    { icon: '+',      label: 'Add shoot',             action: 'addShoot' },
+        editing:   { icon: '+',      label: 'New editing job',       action: 'addEditing' },
+        albums:    { icon: '+',      label: 'New album',             action: 'addAlbum' },
+        delivery:  { icon: '+',      label: 'New delivery',          action: 'addDelivery' },
+        payments:  { icon: '+',      label: 'Record payment',        action: 'addPayment' },
+        packages:  { icon: '+',      label: 'New package',           action: 'addPackage' },
+        team:      { icon: '+',      label: 'Add team member',       action: 'addTeamMember' },
+        messages:  { icon: '+',      label: 'Compose message',       action: 'openCompose' },
+        insights:  { icon: '?',      label: 'Open Lens Assistant',   action: 'openAssistant' },
+        settings:  { icon: '\u2913', label: 'Export JSON backup',    action: 'exportJSON' },
+        proof:     { icon: '+',      label: 'Load demo data',        action: 'loadDemo' }
+      };
+
+      function applyFabContext(view) {
+        var fab = document.getElementById('fab');
+        if (!fab) return;
+        var ctx = FAB_CONTEXT[view] || FAB_CONTEXT.dashboard;
+        fab.innerHTML = Utils.escapeHTML(ctx.icon);
+        fab.setAttribute('aria-label', ctx.label);
+        fab.dataset.context = view;
+        fab.dataset.action = ctx.action;
+      }
+
+      // Fallback fab handlers for views that don't already register one in their module.
+      var FALLBACK_FAB = {
+        insights: function () {
+          if (StudioOS.Assistant && StudioOS.Assistant.open) StudioOS.Assistant.open();
+        },
+        settings: function () {
+          if (StudioOS.Backup && StudioOS.Backup.exportJSON) StudioOS.Backup.exportJSON();
+        },
+        proof: function () {
+          if (StudioOS.Demo && StudioOS.Demo.generate) {
+            StudioOS.Demo.generate();
+            toast({ kind: 'success', title: 'Demo data loaded' });
+            try { Router.go('dashboard'); } catch (e) { /* ignore */ }
+          }
+        }
+      };
+      Object.keys(FALLBACK_FAB).forEach(function (view) {
+        window.addEventListener('fab:' + view, function (ev) {
+          try { ev && ev.preventDefault && ev.preventDefault(); } catch (e) { /* ignore */ }
+          FALLBACK_FAB[view](ev);
+        });
+      });
+
+      // ===== Focus trap utility =====
+      var trapStack = [];
+      function focusableIn(node) {
+        if (!node) return [];
+        var sel = 'a[href], area[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
+        return Utils.$$(sel, node).filter(function (el) {
+          return !el.hasAttribute('hidden') && el.offsetParent !== null;
+        });
+      }
+      function trapFocus(modalNode) {
+        if (!modalNode) return function () {};
+        var prev = document.activeElement;
+        function onKey(ev) {
+          if (ev.key !== 'Tab') return;
+          var items = focusableIn(modalNode);
+          if (items.length === 0) { ev.preventDefault(); return; }
+          var first = items[0], last = items[items.length - 1];
+          if (ev.shiftKey && document.activeElement === first) {
+            ev.preventDefault(); last.focus();
+          } else if (!ev.shiftKey && document.activeElement === last) {
+            ev.preventDefault(); first.focus();
+          }
+        }
+        modalNode.addEventListener('keydown', onKey);
+        // initial focus
+        try {
+          var items = focusableIn(modalNode);
+          if (items.length > 0) items[0].focus();
+          else if (modalNode.tabIndex < 0) { modalNode.setAttribute('tabindex','-1'); modalNode.focus(); }
+        } catch (e) { /* ignore */ }
+        var release = function () {
+          modalNode.removeEventListener('keydown', onKey);
+          try { if (prev && prev.focus) prev.focus(); } catch (e) { /* ignore */ }
+        };
+        trapStack.push({ node: modalNode, release: release });
+        return release;
+      }
+
+      // ===== Global Esc to close topmost modal/sheet =====
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Escape') return;
+        var sheet = document.getElementById('more-sheet');
+        if (sheet && !sheet.hasAttribute('hidden')) {
+          sheet.setAttribute('hidden', '');
+          ev.preventDefault();
+          return;
+        }
+        // close topmost modal-backdrop
+        var backs = Utils.$$('.modal-backdrop');
+        if (backs.length > 0) {
+          var top = backs[backs.length - 1];
+          var closeBtn = top.querySelector('[data-act="no"], [data-act="close"], [data-pp-close], [data-pp-modal-close]');
+          if (closeBtn) { closeBtn.click(); ev.preventDefault(); return; }
+          top.remove();
+          ev.preventDefault();
+        }
+      });
+
+      // ===== KPI cards: tabindex + keyboard activation =====
+      function ensureKpiKeyboard(root) {
+        var nodes = Utils.$$('.kpi-card', root || document);
+        nodes.forEach(function (el) {
+          if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+          if (el.dataset.kpiKbd === '1') return;
+          el.dataset.kpiKbd = '1';
+          el.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              el.click();
+            }
+          });
+        });
+      }
+
+      // ===== More bottom-sheet (final form) =====
+      var MORE_ITEMS = [
+        { kind: 'view',   id: 'clients',  label: 'Clients',          icon: '\u{1F465}' },
+        { kind: 'view',   id: 'payments', label: 'Payments',         icon: '\u{1F4B3}' },
+        { kind: 'view',   id: 'packages', label: 'Packages',         icon: '\u{1F4E6}' },
+        { kind: 'view',   id: 'albums',   label: 'Albums',           icon: '\u{1F4D6}' },
+        { kind: 'view',   id: 'delivery', label: 'Delivery',         icon: '\u{1F69A}' },
+        { kind: 'view',   id: 'team',     label: 'Team',             icon: '\u{1F468}' },
+        { kind: 'view',   id: 'messages', label: 'Messages',         icon: '\u{1F4AC}' },
+        { kind: 'view',   id: 'insights', label: 'Insights',         icon: '\u{1F4CA}' },
+        { kind: 'view',   id: 'settings', label: 'Settings',         icon: '\u2699\uFE0F' },
+        { kind: 'action', id: 'assistant', label: 'Lens Assistant',  icon: '\u{1F50D}' },
+        { kind: 'view',   id: 'proof',    label: 'Diary vs StudioOS',icon: '\u{1F4D2}' },
+        { kind: 'action', id: 'export',   label: 'Export Backup',    icon: '\u2913' },
+        { kind: 'action', id: 'import',   label: 'Import Backup',    icon: '\u2912' }
+      ];
+
+      function openMoreSheet() {
+        var sheet = document.getElementById('more-sheet');
+        if (!sheet) return;
+        sheet.setAttribute('role', 'dialog');
+        sheet.setAttribute('aria-modal', 'true');
+        sheet.setAttribute('aria-label', 'More options');
+        var listHtml = MORE_ITEMS.map(function (it) {
+          return '<button class="btn" type="button" data-more-kind="' + it.kind + '" data-more-id="' + it.id + '" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px;text-align:center">' +
+            '<span aria-hidden="true" style="font-size:22px">' + Utils.escapeHTML(it.icon) + '</span>' +
+            '<span>' + Utils.escapeHTML(it.label) + '</span>' +
+            '</button>';
+        }).join('');
+        sheet.innerHTML =
+          '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">' +
+            '<h3 style="margin:0">More</h3>' +
+            '<button class="btn btn-ghost" type="button" data-act="close-more" aria-label="Close">\u2715</button>' +
+          '</div>' +
+          '<div class="grid-3" style="margin-top:6px">' + listHtml + '</div>' +
+          '<input type="file" accept="application/json" data-more-import hidden>';
+        sheet.removeAttribute('hidden');
+
+        var release = trapFocus(sheet);
+        function close() {
+          sheet.setAttribute('hidden', '');
+          try { release(); } catch (e) { /* ignore */ }
+        }
+        sheet.onclick = function (ev) {
+          var closeBtn = ev.target.closest('[data-act="close-more"]');
+          if (closeBtn) { close(); return; }
+          var btn = ev.target.closest('[data-more-kind]');
+          if (!btn) return;
+          var kind = btn.dataset.moreKind, id = btn.dataset.moreId;
+          if (kind === 'view') {
+            close();
+            try { Router.go(id); } catch (e) { /* ignore */ }
+            return;
+          }
+          if (kind === 'action') {
+            if (id === 'assistant') {
+              close();
+              if (StudioOS.Assistant && StudioOS.Assistant.open) StudioOS.Assistant.open();
+            } else if (id === 'export') {
+              close();
+              if (StudioOS.Backup && StudioOS.Backup.exportJSON) StudioOS.Backup.exportJSON();
+            } else if (id === 'import') {
+              var inp = sheet.querySelector('[data-more-import]');
+              if (inp) inp.click();
+            }
+          }
+        };
+        var importInp = sheet.querySelector('[data-more-import]');
+        if (importInp) {
+          importInp.addEventListener('change', function () {
+            var f = importInp.files && importInp.files[0];
+            if (f && StudioOS.Backup && StudioOS.Backup.importJSON) {
+              StudioOS.Backup.importJSON(f);
+            }
+            importInp.value = '';
+            close();
+          });
+        }
+      }
+
+      // ===== Typed-CLEAR confirm modal =====
+      function typedConfirm(opts) {
+        opts = opts || {};
+        var word = opts.word || 'CLEAR';
+        return new Promise(function (resolve) {
+          var root = document.getElementById('modal-root') || document.body;
+          var back = document.createElement('div');
+          back.className = 'modal-backdrop typed-confirm-modal';
+          back.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-label="' + Utils.escapeHTML(opts.title || 'Confirm') + '">' +
+            '<h3>' + Utils.escapeHTML(opts.title || 'Confirm action') + '</h3>' +
+            '<p style="color:var(--muted);margin:8px 0 12px">' + Utils.escapeHTML(opts.message || ('Type ' + word + ' to confirm.')) + '</p>' +
+            '<input type="text" class="field-input" data-typed-input autocomplete="off" placeholder="Type ' + Utils.escapeHTML(word) + '" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--card-border);background:var(--bg-soft);color:var(--text)">' +
+            '<div class="row" style="justify-content:flex-end;margin-top:14px;gap:8px">' +
+            '<button class="btn btn-ghost" data-act="no">Cancel</button>' +
+            '<button class="btn btn-danger danger-btn" data-act="yes" disabled>' + Utils.escapeHTML(opts.confirmLabel || 'Clear All') + '</button>' +
+            '</div></div>';
+          var input = back.querySelector('[data-typed-input]');
+          var yes = back.querySelector('[data-act="yes"]');
+          var no = back.querySelector('[data-act="no"]');
+          function close(val) { try { release(); } catch (e) {} back.remove(); resolve(!!val); }
+          input.addEventListener('input', function () {
+            yes.disabled = (input.value !== word);
+          });
+          yes.addEventListener('click', function () { if (input.value === word) close(true); });
+          no.addEventListener('click', function () { close(false); });
+          back.addEventListener('click', function (ev) { if (ev.target === back) close(false); });
+          root.appendChild(back);
+          var release = trapFocus(back.querySelector('.modal'));
+        });
+      }
+
+      // ===== Full backup helper =====
+      function exportFullBackupExcel() {
+        var ex = StudioOS.Exporters && StudioOS.Exporters.excel;
+        if (!ex || !ex.fullBackup) {
+          toast({ kind: 'warning', title: 'Excel library unavailable', body: 'Please reload with internet.' });
+          return false;
+        }
+        return ex.fullBackup();
+      }
+
+      // ===== Init: hook into router for fab context, kpi keyboard, etc. =====
+      function initRouterHooks() {
+        window.addEventListener('view:enter', function (ev) {
+          var view = ev.detail && ev.detail.view;
+          applyFabContext(view);
+          // sweep kpi cards on the new view (after the module has rendered)
+          try {
+            requestAnimationFrame(function () {
+              var sec = document.querySelector('section[data-view="' + view + '"]');
+              ensureKpiKeyboard(sec);
+            });
+          } catch (e) { ensureKpiKeyboard(); }
+        });
+        // Also re-sweep KPIs whenever Store changes (modules re-render then)
+        ['studioos_bookings','studioos_payments','studioos_clients','studioos_editing','studioos_deliveries','studioos_settings'].forEach(function (k) {
+          Store.subscribe(k, Utils.debounce(function () { ensureKpiKeyboard(); }, 300));
+        });
+      }
+
+      function init() {
+        initRouterHooks();
+        // initial fab context
+        var cur = (StudioOS.Router && StudioOS.Router.current) || 'dashboard';
+        applyFabContext(cur);
+        // override Shell.openMoreSheet via swappable hook
+        if (StudioOS.Shell) {
+          StudioOS.Shell.openMoreSheet = openMoreSheet;
+        }
+        // initial KPI sweep
+        ensureKpiKeyboard();
+      }
+
+      return {
+        FAB_CONTEXT: FAB_CONTEXT,
+        applyFabContext: applyFabContext,
+        trapFocus: trapFocus,
+        ensureKpiKeyboard: ensureKpiKeyboard,
+        openMoreSheet: openMoreSheet,
+        typedConfirm: typedConfirm,
+        exportFullBackupExcel: exportFullBackupExcel,
+        init: init
+      };
+    })();
+    StudioOS.Polish = Polish;
+    // @endregion:js-polish
+
     // @endregion:js-modules
 
     // @region:js-settings-view
@@ -12140,12 +12433,39 @@
         }
         if (t.dataset.act === 'export-json') Backup.exportJSON();
         else if (t.dataset.act === 'reset-demo') Backup.resetDemo();
-        else if (t.dataset.act === 'clear-all') Backup.clearAll();
-        else if (t.dataset.act === 'export-excel' || t.dataset.act === 'export-csv') {
-          if (StudioOS.Export && StudioOS.Export[t.dataset.act === 'export-excel' ? 'excel' : 'csv']) {
-            StudioOS.Export[t.dataset.act === 'export-excel' ? 'excel' : 'csv']();
+        else if (t.dataset.act === 'clear-all') {
+          if (StudioOS.Polish && StudioOS.Polish.typedConfirm) {
+            StudioOS.Polish.typedConfirm({
+              title: 'Clear ALL StudioOS data?',
+              message: 'This permanently removes every client, booking, shoot, payment, message, and setting. Type CLEAR to confirm.',
+              word: 'CLEAR',
+              confirmLabel: 'Clear All'
+            }).then(function (ok) {
+              if (!ok) return;
+              try {
+                STORE_KEYS.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+              } catch (e) { /* ignore */ }
+              Store.hydrate();
+              toast({ kind: 'warning', title: 'Data cleared', body: 'All studio data removed.' });
+            });
           } else {
-            toast({ kind: 'info', title: 'Coming soon', body: 'Excel/CSV export ships with the export module.' });
+            Backup.clearAll();
+          }
+        }
+        else if (t.dataset.act === 'export-excel') {
+          if (StudioOS.Polish && StudioOS.Polish.exportFullBackupExcel) {
+            StudioOS.Polish.exportFullBackupExcel();
+          } else if (StudioOS.Exporters && StudioOS.Exporters.excel && StudioOS.Exporters.excel.fullBackup) {
+            StudioOS.Exporters.excel.fullBackup();
+          } else {
+            toast({ kind: 'info', title: 'Coming soon', body: 'Excel export ships with the export module.' });
+          }
+        }
+        else if (t.dataset.act === 'export-csv') {
+          if (StudioOS.Export && StudioOS.Export.csv) {
+            StudioOS.Export.csv();
+          } else {
+            toast({ kind: 'info', title: 'Coming soon', body: 'CSV export ships with the export module.' });
           }
         }
       });
@@ -12328,7 +12648,10 @@
       if (nav && nav.dataset.view) { Router.go(nav.dataset.view); return; }
       var act = e.target.closest('[data-act]');
       if (!act) return;
-      if (act.dataset.act === 'open-more') openMoreSheet();
+      if (act.dataset.act === 'open-more') {
+        if (StudioOS.Shell && StudioOS.Shell.openMoreSheet) StudioOS.Shell.openMoreSheet();
+        else openMoreSheet();
+      }
       else if (act.dataset.act === 'open-vs-diary') {
         Router.go('proof');
       }
@@ -12409,6 +12732,9 @@
       }
       if (StudioOS.Proof && StudioOS.Proof.init) {
         StudioOS.Proof.init();
+      }
+      if (StudioOS.Polish && StudioOS.Polish.init) {
+        StudioOS.Polish.init();
       }
       Router.go(Router.fromHash());
       probeCdnLibs();
