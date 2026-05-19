@@ -12,7 +12,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2/dist/jspdf.umd.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/lucide@latest" defer></script>
 
   <style>
     /* ===== Reset + base ===== */
@@ -12658,7 +12657,7 @@
       { id: '__more',    label: 'More',     icon: 'menu' }
     ];
     function svgIconHTML(/*name*/) {
-      // Lucide is feature-detected and replaced after render. We render placeholder spans.
+      // Icon placeholder: nav uses CSS-only chrome plus the text label.
       return '<span class="nav-icon" aria-hidden="true"></span>';
     }
     Shell.render = function () {
@@ -12713,12 +12712,6 @@
         fab.innerHTML = '+';
         fab.addEventListener('click', fabClick);
       }
-      // Activate Lucide icons if the library is present
-      try {
-        if (window.lucide && typeof window.lucide.createIcons === 'function') {
-          window.lucide.createIcons();
-        }
-      } catch (e) { /* ignore */ }
     };
     function topbarClick(e) {
       var t = e.target.closest('[data-act]');
@@ -12804,12 +12797,11 @@
       var status = {
         chart:   (typeof Chart !== 'undefined'),
         jspdf:   !!(window.jspdf && window.jspdf.jsPDF),
-        xlsx:    !!(window.XLSX),
-        lucide:  !!(window.lucide && typeof window.lucide.createIcons === 'function')
+        xlsx:    !!(window.XLSX)
       };
       StudioOS.cdnStatus = status;
       try {
-        if (!status.chart || !status.jspdf || !status.xlsx || !status.lucide) {
+        if (!status.chart || !status.jspdf || !status.xlsx) {
           // Surface only via console; toast would be noisy on every boot.
           if (window.console && console.info) console.info('[StudioOS] CDN libs:', status);
         }
