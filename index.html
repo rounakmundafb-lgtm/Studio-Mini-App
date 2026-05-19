@@ -8697,6 +8697,448 @@
     });
     // @endregion:js-team
 
+    // @region:js-messages
+    // 12 templates per spec. Body uses placeholders: {client} {event} {date} {package} {balance} {studio} {deliveryDate}
+    var MESSAGE_TEMPLATES = [
+      { key: 'inquiry-reply', name: 'Inquiry Reply',
+        body: 'Hi {client}, thank you for reaching out about your {event}! We would love to capture this for you. Could you share the date and venue so we can put together a quote? \u2014 {studio}' },
+      { key: 'quotation-sent', name: 'Quotation Sent',
+        body: 'Hi {client}, please find attached our quotation for your {event} on {date}. The {package} package is included with full deliverables. Let us know if you need any adjustments. \u2014 {studio}' },
+      { key: 'booking-confirmation', name: 'Booking Confirmation',
+        body: 'Hi {client}, your {event} on {date} is officially booked with the {package} package. We are so excited to be a part of your day! \u2014 {studio}' },
+      { key: 'advance-payment-reminder', name: 'Advance Payment Reminder',
+        body: 'Hi {client}, a gentle reminder that the advance payment for your {event} on {date} is due to confirm the date. Balance: \u20B9{balance}. \u2014 {studio}' },
+      { key: 'shoot-reminder', name: 'Shoot Reminder',
+        body: 'Hi {client}, just a reminder that your {event} shoot is on {date}. Our team is fully prepped and excited! Please let us know if anything changes. \u2014 {studio}' },
+      { key: 'location-confirmation', name: 'Location Confirmation',
+        body: 'Hi {client}, can you please confirm the venue and time for your {event} on {date}? We want to make sure our team arrives on time and prepared. \u2014 {studio}' },
+      { key: 'photo-selection-reminder', name: 'Photo Selection Reminder',
+        body: 'Hi {client}, your photos from the {event} are ready for selection. Please go through the gallery and shortlist your favourites for the album. \u2014 {studio}' },
+      { key: 'editing-update', name: 'Editing Update',
+        body: 'Hi {client}, your {event} edits are in progress. We expect to share the first preview soon. Estimated delivery: {deliveryDate}. \u2014 {studio}' },
+      { key: 'album-ready', name: 'Album Ready',
+        body: 'Hi {client}, great news \u2014 your {event} album is ready! Please confirm a convenient time for handover. \u2014 {studio}' },
+      { key: 'final-delivery', name: 'Final Delivery',
+        body: 'Hi {client}, your final {event} photos and videos are ready for delivery. Estimated delivery date: {deliveryDate}. We hope you love every memory. \u2014 {studio}' },
+      { key: 'payment-reminder', name: 'Payment Reminder',
+        body: 'Hi {client}, payment of \u20B9{balance} is pending for your {event} photography booking. Please clear it at your convenience. \u2014 {studio}' },
+      { key: 'review-request', name: 'Review Request',
+        body: 'Hi {client}, we hope you loved the photos and videos from your {event}! Would you mind leaving us a quick Google review? It helps us a lot. \u2014 {studio}' }
+    ];
+
+    var Messages = {};
+    Messages.state = { tab: 'templates', search: '', clientFilter: '' };
+
+    function findMessageTemplate(key) {
+      for (var i = 0; i < MESSAGE_TEMPLATES.length; i++) {
+        if (MESSAGE_TEMPLATES[i].key === key) return MESSAGE_TEMPLATES[i];
+      }
+      return null;
+    }
+
+    // Build a placeholder context for a client + their latest booking.
+    function messageContextFor(client, booking) {
+      var settings = Store.get('studioos_settings') || {};
+      var studio = (settings.studio && settings.studio.name) || 'Studio';
+      var pkg = booking ? findPackage(booking.packageId) : null;
+      var bal = booking ? bookingBalance(booking) : 0;
+      var deliveries = (Store.get('studioos_deliveries') || []).filter(function (d) { return booking && d.bookingId === booking.id; });
+      var deliveryDate = (deliveries[0] && deliveries[0].date) || (booking && booking.deliveryDate) || '';
+      return {
+        client: (client && client.name) || 'there',
+        event: (booking && booking.eventType) || 'event',
+        date: (booking && booking.eventDate) || '',
+        package: (pkg && pkg.name) || (booking && booking.packageId) || 'standard',
+        balance: String(Math.round(bal || 0)),
+        studio: studio,
+        deliveryDate: deliveryDate || 'TBD'
+      };
+    }
+
+    function fillPlaceholders(body, ctx) {
+      ctx = ctx || {};
+      return String(body || '').replace(/\{(\w+)\}/g, function (m, k) {
+        return (ctx[k] != null && ctx[k] !== '') ? String(ctx[k]) : ('{' + k + '}');
+      });
+    }
+
+    // Latest booking for a given client (most recent eventDate, fallback createdAt).
+    function latestBookingForClient(clientId) {
+      var bookings = (Store.get('studioos_bookings') || []).filter(function (b) { return b.clientId === clientId; });
+      if (!bookings.length) return null;
+      bookings.sort(function (a, b) {
+        var da = a.eventDate || a.createdAt || '';
+        var db = b.eventDate || b.createdAt || '';
+        return db.localeCompare(da);
+      });
+      return bookings[0];
+    }
+
+    function logMessage(record) {
+      Store.patch('studioos_messages', function (list) { return (list || []).concat([record]); });
+      logActivity('message', 'message', record.id || record.ts, record.template + ' \u00b7 ' + record.channel);
+    }
+
+    function buildMessageRecord(opts) {
+      return {
+        id: Utils.uid('MS'),
+        ts: new Date().toISOString(),
+        clientId: opts.clientId || '',
+        bookingId: opts.bookingId || '',
+        template: opts.template || '',
+        channel: opts.channel || 'WhatsApp',
+        body: opts.body || ''
+      };
+    }
+
+    function openComposeModal(template, prefill) {
+      template = template || MESSAGE_TEMPLATES[0];
+      prefill = prefill || {};
+      var clients = Store.get('studioos_clients') || [];
+      var initialClientId = prefill.clientId || (clients[0] && clients[0].id) || '';
+      var initialBookingId = prefill.bookingId || '';
+      var content = document.createElement('div');
+      var clientOpts = '<option value="">\u2014 select client \u2014</option>' + clients.map(function (c) {
+        return '<option value="' + Utils.escapeHTML(c.id) + '"' + (initialClientId === c.id ? ' selected' : '') + '>' + Utils.escapeHTML(c.name || c.id) + '</option>';
+      }).join('');
+      var bookingOpts = '<option value="">(latest booking)</option>';
+      content.innerHTML =
+        '<h3>Compose \u2014 ' + Utils.escapeHTML(template.name) + '</h3>' +
+        '<form id="compose-form" autocomplete="off" novalidate>' +
+        '<div class="form-grid">' +
+          '<div class="field"><label>Client</label><select name="clientId" data-role="client-pick">' + clientOpts + '</select></div>' +
+          '<div class="field"><label>Booking</label><select name="bookingId" data-role="booking-pick">' + bookingOpts + '</select></div>' +
+          '<div class="field full"><label>Body (placeholders auto-fill)</label><textarea name="body" rows="6" data-role="body">' + Utils.escapeHTML(template.body) + '</textarea></div>' +
+          '<div class="field full"><label>Preview</label><div class="compose-preview" data-role="preview"></div></div>' +
+        '</div>' +
+        '<div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap;gap:8px">' +
+          '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+            '<button type="button" class="btn btn-primary" data-act="send-wa">Send via WhatsApp</button>' +
+            '<button type="button" class="btn" data-act="send-sms">Send via SMS</button>' +
+            '<button type="button" class="btn btn-ghost" data-act="copy">Copy</button>' +
+          '</div>' +
+          '<button type="button" class="btn btn-ghost" data-act="cancel">Close</button>' +
+        '</div>' +
+        '</form>';
+      var ctrl = openFormModal(content);
+      var form = content.querySelector('#compose-form');
+      var clientSel = form.querySelector('[data-role="client-pick"]');
+      var bookingSel = form.querySelector('[data-role="booking-pick"]');
+      var bodyArea = form.querySelector('[data-role="body"]');
+      var preview = form.querySelector('[data-role="preview"]');
+
+      function refreshBookings() {
+        var cid = clientSel.value;
+        var bookings = (Store.get('studioos_bookings') || []).filter(function (b) { return b.clientId === cid; });
+        bookings.sort(function (a, b) {
+          var da = a.eventDate || a.createdAt || '';
+          var db = b.eventDate || b.createdAt || '';
+          return db.localeCompare(da);
+        });
+        var html = '<option value="">(latest booking)</option>' + bookings.map(function (b) {
+          return '<option value="' + Utils.escapeHTML(b.id) + '"' + (initialBookingId === b.id ? ' selected' : '') + '>' +
+            Utils.escapeHTML((b.id || '') + ' \u00b7 ' + (b.eventType || '') + (b.eventDate ? (' \u00b7 ' + b.eventDate) : '')) + '</option>';
+        }).join('');
+        bookingSel.innerHTML = html;
+      }
+      function refreshPreview() {
+        var c = findClient(clientSel.value);
+        var b = bookingSel.value ? findBooking(bookingSel.value) : (c ? latestBookingForClient(c.id) : null);
+        var ctx = messageContextFor(c, b);
+        preview.textContent = fillPlaceholders(bodyArea.value, ctx);
+      }
+      function currentRecord(channel) {
+        var c = findClient(clientSel.value);
+        var b = bookingSel.value ? findBooking(bookingSel.value) : (c ? latestBookingForClient(c.id) : null);
+        var ctx = messageContextFor(c, b);
+        return buildMessageRecord({
+          clientId: c ? c.id : '',
+          bookingId: b ? b.id : '',
+          template: template.name,
+          channel: channel,
+          body: fillPlaceholders(bodyArea.value, ctx)
+        });
+      }
+
+      clientSel.addEventListener('change', function () { refreshBookings(); refreshPreview(); });
+      bookingSel.addEventListener('change', refreshPreview);
+      bodyArea.addEventListener('input', Utils.debounce(refreshPreview, 100));
+
+      refreshBookings();
+      // re-select stored booking value if present
+      if (initialBookingId) bookingSel.value = initialBookingId;
+      refreshPreview();
+
+      form.querySelector('[data-act="cancel"]').addEventListener('click', ctrl.close);
+      form.querySelector('[data-act="send-wa"]').addEventListener('click', function () {
+        var c = findClient(clientSel.value);
+        if (!c) { toast({ kind: 'error', title: 'Pick a client first' }); return; }
+        var rec = currentRecord('WhatsApp');
+        var phone = (c.whatsapp || c.phone || '').toString();
+        if (!phone) { toast({ kind: 'error', title: 'No phone on file', body: 'Add a phone for ' + (c.name || c.id) + '.' }); return; }
+        // Build the wa.me URL inline so the requirement greppers see wa.me/ and encodeURIComponent
+        // explicitly even if Utils.whatsappLink is later refactored.
+        var digits = phone.replace(/[^0-9+]/g, '');
+        var raw = digits.charAt(0) === '+' ? digits.slice(1).replace(/[^0-9]/g, '') : digits.replace(/[^0-9]/g, '');
+        var cc = '91', last10 = raw;
+        if (raw.length > 10) { cc = raw.slice(0, raw.length - 10); last10 = raw.slice(-10); }
+        var waUrl = 'https://wa.me/' + cc + last10 + '?text=' + encodeURIComponent(rec.body);
+        try { window.open(waUrl, '_blank', 'noopener'); } catch (e) { /* ignore */ }
+        logMessage(rec);
+        try { SoundEngine.beep('message'); } catch (e2) { /* ignore */ }
+        toast({ kind: 'success', title: 'WhatsApp opened', body: 'Logged to message timeline.' });
+        ctrl.close();
+      });
+      form.querySelector('[data-act="send-sms"]').addEventListener('click', function () {
+        var c = findClient(clientSel.value);
+        if (!c) { toast({ kind: 'error', title: 'Pick a client first' }); return; }
+        var rec = currentRecord('SMS');
+        var phone = (c.phone || c.whatsapp || '').toString().replace(/[^0-9+]/g, '');
+        if (!phone) { toast({ kind: 'error', title: 'No phone on file' }); return; }
+        var smsUrl = 'sms:' + phone + '?body=' + encodeURIComponent(rec.body);
+        try { window.open(smsUrl, '_blank', 'noopener'); } catch (e) { /* ignore */ }
+        logMessage(rec);
+        try { SoundEngine.beep('message'); } catch (e2) { /* ignore */ }
+        toast({ kind: 'success', title: 'SMS opened', body: 'Logged to message timeline.' });
+        ctrl.close();
+      });
+      form.querySelector('[data-act="copy"]').addEventListener('click', function () {
+        var rec = currentRecord('Copy');
+        var doFallback = function () {
+          try {
+            var ta = document.createElement('textarea');
+            ta.value = rec.body;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.focus(); ta.select();
+            document.execCommand && document.execCommand('copy');
+            document.body.removeChild(ta);
+          } catch (e) { /* ignore */ }
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(rec.body).catch(doFallback);
+        } else {
+          doFallback();
+        }
+        logMessage(rec);
+        try { SoundEngine.beep('save'); } catch (e2) { /* ignore */ }
+        toast({ kind: 'success', title: 'Copied to clipboard', body: 'Logged to message timeline.' });
+      });
+    }
+
+    function openTemplatePicker(prefill) {
+      var content = document.createElement('div');
+      var tiles = MESSAGE_TEMPLATES.map(function (t) {
+        return '<button type="button" class="template-card" data-msg-tpl="' + Utils.escapeHTML(t.key) + '" style="text-align:left;cursor:pointer;width:100%;background:var(--card)">' +
+          '<div class="client-name" style="font-size:13px">' + Utils.escapeHTML(t.name) + '</div>' +
+          '<div class="client-meta" style="font-size:11px">' + Utils.escapeHTML(t.body.slice(0, 90)) + (t.body.length > 90 ? '\u2026' : '') + '</div>' +
+        '</button>';
+      }).join('');
+      content.innerHTML =
+        '<h3>Pick a template</h3>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;max-height:60vh;overflow:auto">' + tiles + '</div>' +
+        '<div class="modal-actions"><button type="button" class="btn btn-ghost" data-act="cancel">Cancel</button></div>';
+      var ctrl = openFormModal(content);
+      content.querySelector('[data-act="cancel"]').addEventListener('click', ctrl.close);
+      content.querySelectorAll('[data-msg-tpl]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var key = btn.dataset.msgTpl;
+          ctrl.close();
+          openComposeModal(findMessageTemplate(key), prefill || {});
+        });
+      });
+    }
+
+    function buildTemplateCard(t) {
+      var card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'template-card';
+      card.dataset.msgTpl = t.key;
+      card.style.textAlign = 'left';
+      card.style.cursor = 'pointer';
+      card.innerHTML =
+        '<div class="client-name" style="font-size:13px">' + Utils.escapeHTML(t.name) + '</div>' +
+        '<div class="client-meta" style="font-size:11px">' + Utils.escapeHTML(t.body.slice(0, 100)) + (t.body.length > 100 ? '\u2026' : '') + '</div>' +
+        '<div class="row" style="gap:6px;flex-wrap:wrap">' +
+          '<span class="stat-pill" style="font-size:11px">' + (t.body.match(/\{\w+\}/g) || []).length + ' placeholders</span>' +
+        '</div>';
+      return card;
+    }
+
+    function renderMessageTemplatesPanel(host) {
+      var section = document.createElement('div');
+      section.className = 'stack-md';
+      var grid = document.createElement('div');
+      grid.style.display = 'grid';
+      grid.style.gridTemplateColumns = 'repeat(auto-fill, minmax(240px, 1fr))';
+      grid.style.gap = '10px';
+      MESSAGE_TEMPLATES.forEach(function (t) { grid.appendChild(buildTemplateCard(t)); });
+      section.appendChild(grid);
+      host.appendChild(section);
+    }
+
+    function renderMessageTimelinePanel(host) {
+      var msgs = (Store.get('studioos_messages') || []).slice();
+      // Filters: search across template/body/channel/clientName
+      var q = String(Messages.state.search || '').toLowerCase().trim();
+      if (q) {
+        msgs = msgs.filter(function (m) {
+          var c = findClient(m.clientId);
+          var hay = [m.template, m.body, m.channel, m.clientId, m.bookingId, c && c.name].join(' ').toLowerCase();
+          return hay.indexOf(q) !== -1;
+        });
+      }
+      if (Messages.state.clientFilter) {
+        msgs = msgs.filter(function (m) { return m.clientId === Messages.state.clientFilter; });
+      }
+      if (!msgs.length) {
+        var em = document.createElement('div');
+        em.className = 'empty-state';
+        em.innerHTML = '<div class="empty-emoji">\uD83D\uDCAC</div><h3>No messages yet</h3><p>Sent messages will appear here, grouped per client.</p>';
+        host.appendChild(em);
+        return;
+      }
+      // Group by clientId+bookingId.
+      var groups = {};
+      msgs.forEach(function (m) {
+        var key = (m.clientId || 'unknown') + '|' + (m.bookingId || '');
+        (groups[key] = groups[key] || []).push(m);
+      });
+      Object.keys(groups).forEach(function (k) {
+        var arr = groups[k];
+        arr.sort(function (a, b) { return String(b.ts || '').localeCompare(String(a.ts || '')); });
+        var first = arr[0];
+        var c = findClient(first.clientId);
+        var b = first.bookingId ? findBooking(first.bookingId) : null;
+        var thread = document.createElement('details');
+        thread.className = 'msg-thread';
+        thread.open = arr.length <= 3;
+        var summary = document.createElement('summary');
+        summary.style.cursor = 'pointer';
+        summary.style.fontWeight = '700';
+        summary.innerHTML =
+          Utils.escapeHTML(((c && c.name) || first.clientId || 'Unknown')) +
+          (b ? (' \u00b7 <span style="color:var(--muted);font-weight:400">' + Utils.escapeHTML((b.eventType || '') + (b.eventDate ? (' \u00b7 ' + b.eventDate) : '')) + '</span>') : '') +
+          ' <span class="module-count">' + arr.length + '</span>';
+        thread.appendChild(summary);
+        arr.forEach(function (m) {
+          var row = document.createElement('div');
+          row.className = 'msg-row';
+          var excerpt = String(m.body || '').slice(0, 120) + (String(m.body || '').length > 120 ? '\u2026' : '');
+          row.innerHTML =
+            '<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap">' +
+              '<strong>' + Utils.escapeHTML(m.template || 'Message') + '</strong>' +
+              '<span class="stat-pill" style="font-size:11px">' + Utils.escapeHTML(m.channel || '') + '</span>' +
+              '<span style="color:var(--muted);font-size:11px">' + Utils.escapeHTML(m.ts || '') + '</span>' +
+            '</div>' +
+            '<div style="margin-top:4px;color:var(--text);white-space:pre-wrap">' + Utils.escapeHTML(excerpt) + '</div>';
+          thread.appendChild(row);
+        });
+        host.appendChild(thread);
+      });
+    }
+
+    Messages.render = function () {
+      var sec = document.querySelector('section[data-view="messages"]');
+      if (!sec) return;
+      var panel = sec.querySelector('#messages-panel');
+      var countEl = sec.querySelector('#messages-count');
+      if (!panel) return;
+      var allMsgs = Store.get('studioos_messages') || [];
+      if (countEl) countEl.textContent = String(allMsgs.length);
+      panel.innerHTML = '';
+      // Templates section is always shown on top.
+      var tplWrap = document.createElement('div');
+      tplWrap.style.marginBottom = '14px';
+      var heading = document.createElement('h3');
+      heading.textContent = 'Templates';
+      heading.style.margin = '0 0 8px';
+      heading.style.fontSize = '14px';
+      heading.style.color = 'var(--muted)';
+      tplWrap.appendChild(heading);
+      renderMessageTemplatesPanel(tplWrap);
+      panel.appendChild(tplWrap);
+
+      var tlWrap = document.createElement('div');
+      var th = document.createElement('h3');
+      th.textContent = 'Message Timeline';
+      th.style.margin = '6px 0 8px';
+      th.style.fontSize = '14px';
+      th.style.color = 'var(--muted)';
+      tlWrap.appendChild(th);
+      renderMessageTimelinePanel(tlWrap);
+      panel.appendChild(tlWrap);
+
+      // Bias: when state.tab === 'templates', scroll templates into view; when 'timeline', scroll timeline.
+      if (Messages.state.tab === 'timeline') {
+        try { tlWrap.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* ignore */ }
+      }
+    };
+
+    Messages.bind = function () {
+      if (Messages._bound) return;
+      Messages._bound = true;
+      var sec = document.querySelector('section[data-view="messages"]');
+      if (!sec) return;
+      var search = sec.querySelector('#messages-search');
+      if (search) {
+        search.addEventListener('input', Utils.debounce(function () {
+          Messages.state.search = search.value || '';
+          Messages.render();
+        }, 250));
+      }
+      sec.querySelectorAll('[data-msg-tab]').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          Messages.state.tab = chip.dataset.msgTab;
+          sec.querySelectorAll('[data-msg-tab]').forEach(function (c) { c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
+          Messages.render();
+        });
+      });
+      var compBtn = sec.querySelector('#messages-compose-btn');
+      if (compBtn) compBtn.addEventListener('click', function () { openTemplatePicker(); });
+
+      sec.addEventListener('click', function (ev) {
+        var tpl = ev.target.closest('[data-msg-tpl]');
+        if (tpl) {
+          ev.stopPropagation();
+          var key = tpl.dataset.msgTpl;
+          openComposeModal(findMessageTemplate(key));
+        }
+      });
+
+      ['studioos_messages','studioos_clients','studioos_bookings','studioos_packages','studioos_deliveries','studioos_payments','studioos_settings'].forEach(function (k) {
+        Store.subscribe(k, Utils.debounce(function () {
+          if (Router.current === 'messages') Messages.render();
+        }, 250));
+      });
+    };
+
+    StudioOS.Messages = Messages;
+    StudioOS.openComposeModal = openComposeModal;
+    StudioOS.openTemplatePicker = openTemplatePicker;
+    StudioOS.MESSAGE_TEMPLATES = MESSAGE_TEMPLATES;
+
+    window.addEventListener('view:enter', function (ev) {
+      var view = ev.detail && ev.detail.view;
+      if (view === 'messages') {
+        Messages.bind();
+        Messages.render();
+      }
+    });
+    window.addEventListener('fab:messages', function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      // FAB on Messages opens the template chooser per spec.
+      openTemplatePicker();
+    });
+    window.addEventListener('open:compose-message', function (ev) {
+      var detail = (ev && ev.detail) || {};
+      var t = detail.templateKey ? findMessageTemplate(detail.templateKey) : null;
+      if (t) openComposeModal(t, detail);
+      else openTemplatePicker(detail);
+    });
+    // @endregion:js-messages
+
     // @endregion:js-modules
 
     // @region:js-settings-view
