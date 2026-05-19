@@ -3585,7 +3585,24 @@
       function teardown() {
         stopClock();
         stopTypewriter();
-        if (StudioOS.Charts) StudioOS.Charts.destroyAll();
+        // Destroy only Dashboard-owned canvases. We used to call
+        // Charts.destroyAll() here, which wiped Insights' Chart.js instances
+        // when this listener (registered later, at boot()) ran after Insights'
+        // parse-time view:enter listener on the same dispatch.
+        var ids = [
+          'chart-revenue',
+          'chart-bookings-type',
+          'chart-editing-status',
+          'chart-payment-mode',
+          'chart-package-sales',
+          'chart-delivery-delay',
+          'chart-team-workload'
+        ];
+        if (StudioOS.Charts && typeof StudioOS.Charts.destroy === 'function') {
+          ids.forEach(function (id) {
+            try { StudioOS.Charts.destroy(id); } catch (e) { /* ignore */ }
+          });
+        }
       }
 
       return { render: render, teardown: teardown, ensureBindings: ensureBindings, applyMode: applyMode, animateNumber: animateNumber };
