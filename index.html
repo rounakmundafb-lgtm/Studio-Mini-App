@@ -12100,7 +12100,12 @@
       var trapStack = [];
       function focusableIn(node) {
         if (!node) return [];
-        var sel = 'a[href], area[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
+        // Exclude readonly inputs/textareas so the trap's "first focusable"
+        // does not drop initial focus into greyed-out fields like the
+        // auto-generated id input that leads every form modal. Readonly fields
+        // remain browser-focusable via Tab; we just don't treat them as the
+        // first/last bookend of the cycle.
+        var sel = 'a[href], area[href], button:not([disabled]), input:not([disabled]):not([readonly]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]):not([readonly]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
         return Utils.$$(sel, node).filter(function (el) {
           return !el.hasAttribute('hidden') && el.offsetParent !== null;
         });
